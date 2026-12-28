@@ -1,0 +1,29 @@
+{
+  "name": "fun-bit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fun Bit: multiplayer party games in the browser. Phones join a room with a code.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  }
+}

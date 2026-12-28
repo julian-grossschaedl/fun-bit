@@ -1,0 +1,43 @@
+# Fun Bit
+
+A party quiz website. Up to 12 people join a room with a code from their own phone or computer.
+One real game for now: **Big Brain Board**.
+
+> Work in progress. See [docs/PROGRESS.md](docs/PROGRESS.md) for what is done.
+
+## Start it
+
+You need [Node.js](https://nodejs.org) 20.9 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Open the address it prints, for example `http://localhost:3000`.
+No accounts, no keys, nothing else to set up.
+
+## Play with phones
+
+1. Your computer and the phones must be in the same Wi-Fi.
+2. `npm run dev` prints a second address, like `http://192.168.1.20:3000`. Open that on the phones.
+3. The first time, Windows may ask if Node.js may use the network. Allow it for **Private networks**.
+
+## Run the tests
+
+```
+npm test
+```
+
+## Deploy it
+
+Comes later (phase 6, Vercel).
+
+## Where things are
+
+| Folder | What is inside |
+|---|---|
+| `app/` | Pages and server routes (Next.js) |
+| `core/` | Things every game shares: rooms, players, live updates, storage, look |
+| `games/` | One folder per game |
+| `docs/` | How it all works, decisions, progress, and the original design handoff |

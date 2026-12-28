@@ -1,0 +1,20 @@
+// `npm run dev`: starts Next.js on all network interfaces so phones in the same Wi-Fi can join,
+// and prints the addresses to open.
+import { spawn } from 'node:child_process';
+import { networkInterfaces } from 'node:os';
+
+const port = process.env.PORT || '3000';
+const lan = Object.values(networkInterfaces())
+  .flat()
+  .filter((n) => n && n.family === 'IPv4' && !n.internal)
+  .map((n) => n.address);
+
+const line = '-'.repeat(52);
+console.log(`\n${line}\n  Fun Bit is starting\n`);
+console.log(`  On this computer:  http://localhost:${port}`);
+for (const ip of lan) console.log(`  On phones (Wi-Fi): http://${ip}:${port}`);
+if (!lan.length) console.log('  (No Wi-Fi address found. Phones cannot join right now.)');
+console.log(`\n  If Windows asks, allow Node.js on Private networks.\n${line}\n`);
+
+const child = spawn('npx', ['next', 'dev', '-H', '0.0.0.0', '-p', port], { stdio: 'inherit', shell: true });
+child.on('exit', (code) => process.exit(code ?? 0));
