@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { Jersey_10, Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
+import '@/core/ui/party.css';
+import '@/core/ui/app.css';
 
 // Fonts from the design: Jersey 10 for headings and buttons, Nunito 700/800 for small text.
-// The CSS variables are used by core/ui/party.css (added in phase 2).
+// The CSS variables are used by core/ui/party.css.
 const jersey = Jersey_10({ weight: '400', subsets: ['latin'], variable: '--font-jersey', display: 'swap' });
 const nunito = Nunito({ weight: ['700', '800'], subsets: ['latin'], variable: '--font-nunito', display: 'swap' });
 

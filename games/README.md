@@ -1,6 +1,6 @@
 # games/ — one folder per game
 
-Each game lives in its own folder and plugs into `core/` through the `GameModule` contract.
+Each game lives in its own folder and plugs into `core/` through the `GameInfo` contract.
 `registry.ts` lists the games shown as cards in the lobby.
 
 Current games:

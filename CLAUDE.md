@@ -19,6 +19,7 @@ Read these first, in this order:
 ## Commands
 - `npm run dev`: dev server on all interfaces, prints the phone address
 - `npm test`: unit tests (Vitest)
+- `npm run test:e2e`: Playwright with several browsers, uses the running dev server
 - `npm run typecheck`: TypeScript strict check
 - `npm run build`: production build
 

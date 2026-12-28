@@ -9,7 +9,7 @@ const nextBin = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const port = process.env.PORT || '3000';
 const lan = Object.values(networkInterfaces())
   .flat()
-  .filter((n) => n && n.family === 'IPv4' && !n.internal)
+  .filter((n) => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.'))
   .map((n) => n.address);
 
 const line = '-'.repeat(52);

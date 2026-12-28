@@ -1,6 +1,6 @@
 # core/ — shared by every game
 
-Nothing in here knows about a specific game. A game plugs in through the `GameModule`
+Nothing in here knows about a specific game. A game plugs in through the `GameInfo`
 contract (see `docs/ARCHITECTURE.md`).
 
 | Folder | Job |

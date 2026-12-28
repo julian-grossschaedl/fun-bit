@@ -11,8 +11,31 @@ Change anything here if the user decides differently, and update the code and te
 | 3 | Folder layout | `core/` (shared) + `games/<id>/` (one folder per game) instead of PROMPT.md's `lib/game/`. Same rules: pure `apply` + `viewFor`. | User asked for one folder per game. |
 | 4 | Final bet, "Scores below 0" off | A lost bet cannot push the score under 0. | Default proposed, user did not object. |
 | 5 | Final question of type Color | Closest color (ties included) wins the bet, everyone else loses their bet. | SPEC: in the final, wrong loses the bet. |
-| 6 | Game host leaves mid-game | Game pauses up to 60 s for them to return; then the lobby host can pick a new game host. | Not in spec. |
+| 6 | Game host leaves mid-game | The lobby host becomes the game host at once and stops playing along. | Not in spec. |
 | 7 | Joining a running game | Allowed (up to 12). Joins with 0 points; in teams goes to the smallest team. | Not in spec. |
 | 8 | Upload limits | Picture 5 MB, sound 10 MB, video 50 MB. | Not in spec. |
 | 9 | Color distance | OKLab distance, exactly like the prototype's `gap`. SPEC says "Lab"; it points to `gap`. | Prototype. |
 | 10 | TypeScript | TypeScript 7 (current release). Builds fine with Next 16. Fall back to 6.0.x if a tool breaks. | Latest stable. |
+| 11 | Order of phases | Lobby (2) before rules (1). | The empty page confused the user, who wanted to see something. |
+| 12 | Address of the lobby | `/join/CODE` is both the invite link and the lobby, so a reload brings a player back. | Not in spec. |
+| 13 | Invite link on localhost | Shows the computer's network address instead, because "localhost" does not work on phones. | PROMPT: links must use the real address. |
+| 14 | Same name twice | The second Pip becomes "Pip 2". | Not in spec. |
+| 15 | Kicked players | Removed at once, but may join again with the code. | Same as the prototype. |
+| 16 | Host loses the connection | Closing the tab is not leaving. After 45 s without a sign of life every player sees "Take over as host"; the first press wins. The old host comes back as a player. The user has not confirmed this yet. | Not in spec. |
+| 17 | Party codes | No 0, O, 1, I or L, because people read them out loud. | Not in spec. |
+| 18 | TV address | The TV shows the plain address without `/join`; players type the code there. | `/join` without a code has no screen. |
+| 19 | When the room gets the quiz | When the host presses "Lobby" or "Use this quiz", and when a quiz is loaded. Not on every keystroke. | PROMPT: the server only gets a quiz when a room uses it. |
+| 20 | Unsaved changes | The open quiz is kept in the browser after every change, so a reload loses nothing. "Save" puts it into the list. A new party starts with the quiz used last. | Not in spec. |
+| 21 | Crown moves to someone else | The quiz stays in the room, but only its owner's device can edit it. The new host can load one of their own. | Quizzes live in the host's browser. |
+| 22 | "New quiz" with unsaved changes | Asks "Drop changes?" first. The prototype replaced the quiz without asking. | Losing work is worse than one more tap. |
+| 23 | Files for media | No SVG, because it can contain scripts. Videos and sounds only in formats browsers play. | Security. |
+| 24 | Uploaded files | Get a random name and are deleted 48 hours after the upload. The quiz in the browser keeps the original. | PROMPT: names must not give away answers. |
+| 25 | Double taps and late presses | Every game action says what the player saw (question number, hint number, buzz count). If that is outdated, the server changes nothing. | User: keep race conditions in mind. |
+| 26 | Lock after a host step | The game host's steps are ignored for 0.5 s after each other, because "Show answer" appears where "Show question" was. The same Right/Wrong button too, because a second press takes the mark back. | Double taps must not give answers away. |
+| 27 | "Show answer" against a buzz | If someone buzzed in that moment, the answer stays hidden and the host reads "Someone just buzzed!". | Fair for the player. |
+| 28 | Answers at the last second | Typed answers count up to 1.5 s after the time is up, because they were on their way. Unsent text and colors are sent by themselves. Buzzes get no extra time. | Slow phones. |
+| 29 | Secret bets in the final | Until "Show answer", other players' marks and score changes are hidden, because they would give away the bets. | SPEC: bets are secret. |
+| 30 | "Back to lobby" on the winner screen | Only for the game host and the lobby host, and it takes everyone along. The design also shows it to a player. | One room has one screen. |
+| 31 | Reactions | Not saved anywhere, at most 12 in 3 seconds per player. | Not in spec. |
+| 32 | Media for the answer | A question can have a second picture, sound or video (`am` in the quiz file) that appears with the answer and then replaces the question's own. Only the game host gets its address before. It starts by itself on the TV, or on the game host's device without a big screen; everyone else can press play. | User asked for it. The design has no screen for it, so it uses the existing media card. |
+| 33 | Question editor | Three tabs (Question, Answer, Extras) in the look of the settings tabs, answer types as cards, "Next tile" keeps the type, unfinished questions get a warning sign. Replaces the one long window of the design. | User asked for a friendlier editor. |

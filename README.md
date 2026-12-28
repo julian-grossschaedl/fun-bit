@@ -21,13 +21,17 @@ No accounts, no keys, nothing else to set up.
 
 1. Your computer and the phones must be in the same Wi-Fi.
 2. `npm run dev` prints a second address, like `http://192.168.1.20:3000`. Open that on the phones.
-3. The first time, Windows may ask if Node.js may use the network. Allow it for **Private networks**.
+3. The first time, Windows may ask if Node.js may use the network. Allow it.
+4. Host a party on the computer. The lobby shows the link to open on the phones.
 
 ## Run the tests
 
 ```
 npm test
+npm run test:e2e
 ```
+
+The second one opens several browsers and plays through the lobby. It needs Google Chrome.
 
 ## Deploy it
 

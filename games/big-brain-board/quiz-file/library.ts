@@ -1,0 +1,51 @@
+'use client';
+// Saved quizzes in this browser (IndexedDB), pictures and sounds included.
+import { cleanQuiz, isEmbedded, type Quiz } from './quiz';
+
+export type Work = { quiz: Quiz; dirty: boolean };
+type Row = { id: string; at: number; quiz: Quiz };
+
+let opened: Promise<IDBDatabase> | null = null;
+function database(): Promise<IDBDatabase> {
+  return (opened ??= new Promise((ok, no) => {
+    const r = indexedDB.open('fun-bit', 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('quizzes', { keyPath: 'id' });
+      r.result.createObjectStore('meta');
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => { opened = null; no(r.error); };
+  }));
+}
+
+async function run<T>(store: 'quizzes' | 'meta', mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const t = (await database()).transaction(store, mode), r = fn(t.objectStore(store));
+  return new Promise((ok, no) => {
+    // Waits for the whole transaction: only then it is really on the disk.
+    t.oncomplete = () => ok(r.result);
+    t.onabort = t.onerror = () => no(t.error ?? r.error);
+  });
+}
+
+export const readSamples = async (): Promise<Quiz[]> => (await import('./samples.json')).default.flatMap((q) => cleanQuiz(q, isEmbedded) ?? []);
+
+/** All saved quizzes, oldest first. The very first time these are the three examples. */
+export async function readLibrary(): Promise<Quiz[]> {
+  if (!(await run('meta', 'readonly', (s) => s.get('seeded')))) {
+    const samples = await readSamples();
+    for (const [i, quiz] of samples.entries()) await run('quizzes', 'readwrite', (s) => s.put({ id: quiz.id, at: i, quiz } satisfies Row));
+    await run('meta', 'readwrite', (s) => s.put(true, 'seeded'));
+  }
+  const rows: Row[] = await run('quizzes', 'readonly', (s) => s.getAll());
+  return rows.sort((a, b) => a.at - b.at).map((r) => r.quiz);
+}
+
+export async function writeQuiz(quiz: Quiz): Promise<void> {
+  const old: Row | undefined = await run('quizzes', 'readonly', (s) => s.get(quiz.id));
+  await run('quizzes', 'readwrite', (s) => s.put({ id: quiz.id, at: old?.at ?? Date.now(), quiz } satisfies Row));
+}
+export const removeQuiz = (id: string) => run('quizzes', 'readwrite', (s) => s.delete(id));
+
+/** The quiz that is open right now, unsaved changes included, so a reload loses nothing. */
+export const readWork = (): Promise<Work | undefined> => run('meta', 'readonly', (s) => s.get('work'));
+export const writeWork = (work: Work) => run('meta', 'readwrite', (s) => s.put(work, 'work'));

@@ -1,0 +1,43 @@
+/* Small additions to party.css. The design itself stays in party.css. */
+body { margin: 0; background: #3F8DFB; }
+
+/* 100vh is taller than the visible page on phones, which would hide the buttons at the bottom. */
+.party { height: 100dvh; }
+
+.over:focus { outline: 0; }
+
+/* Lost connection and error messages. The prototype had no server, so it had no place for these. */
+.note { position: absolute; z-index: 90; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; background: #2A1248; color: #fff; font-size: 16px; text-align: center; }
+.note.gone { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; width: auto; }
+
+/* Fast taps on the buzzer must not zoom the page or select text. */
+.buzz, .rx, .opt { touch-action: manipulation; user-select: none; }
+
+/* The picture or video of an answer is never cut off, whatever its shape. */
+.qmedia.reveal .mimg, .qmedia.reveal video { width: auto; height: auto; max-width: 100%; max-height: min(46vh, 420px); object-fit: contain; }
+.tvmid .qmedia .mimg, .tvmid .qmedia video { height: calc(var(--t) * 380); width: auto; max-width: 100%; max-height: none; object-fit: contain; flex: 0 1 auto; min-height: 0; }
+
+/* Question editor: three tabs like in the settings, and the answer types as cards. */
+.stabs.st3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tmk { display: inline-flex; }
+.edb { min-height: min(440px, 52vh); }
+.kt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 15px; text-align: left; line-height: 1.25; }
+.kt strong { font-size: 26px; line-height: 1; font-weight: 400; }
+.kcard { flex-wrap: nowrap; }
+.kcard > svg, .kcards svg { flex: none; }
+.kgroup + .kgroup { margin-top: 14px; }
+.kcards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mk .bad { display: inline-flex; color: #C4122F; }
+@media (max-width: 640px) {
+  .stab .tmk { position: absolute; top: 6px; right: 10px; font-size: 16px; }
+  .stab { position: relative; }
+  .kcard { flex-wrap: wrap; }
+  .kcard .btn { flex: 1 1 100%; }
+  .kcards { gap: 7px; }
+  .kcards .opt { padding: 8px 8px 14px; gap: 8px; }
+  .kcards .kt { font-size: 13px; }
+  .kcards .kt strong { font-size: 22px; }
+}
+
+/* The upload buttons are labels, but should not look like the labels above text fields. */
+.field .med label.btn { justify-content: center; margin-bottom: 0; font-weight: 400; }

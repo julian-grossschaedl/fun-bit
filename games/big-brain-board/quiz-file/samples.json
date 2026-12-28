@@ -1,0 +1,483 @@
+[
+ {
+  "id": "a",
+  "name": "Useless Knowledge",
+  "boards": [
+   {
+    "cols": 5,
+    "rows": 5,
+    "cats": [
+     {
+      "name": "Animals",
+      "cells": [
+       {
+        "q": "What animal is this supposed to be?",
+        "a": "A horse. Allegedly.",
+        "p": 100,
+        "m": {
+         "k": "pic",
+         "u": "/art/doodle.png",
+         "n": "terrible-horse.png"
+        }
+       },
+       {
+        "q": "What is a group of lions called?",
+        "a": "A pride",
+        "p": 200
+       },
+       {
+        "q": "Which bird can fly backwards?",
+        "a": "The hummingbird",
+        "p": 300,
+        "hints": [
+         "It is tiny.",
+         "Its wings hum."
+        ]
+       },
+       {
+        "q": "What shape is wombat poop?",
+        "a": "A cube",
+        "p": 400,
+        "all": true
+       },
+       {
+        "q": "How many hearts does an octopus have?",
+        "a": "Three",
+        "p": 500
+       }
+      ],
+      "ex": {
+       "q": "Which animal says moo?",
+       "a": "A cow",
+       "p": 0
+      }
+     },
+     {
+      "name": "Food",
+      "cells": [
+       {
+        "q": "What fruit is wine made from?",
+        "a": "Grapes",
+        "p": 100
+       },
+       {
+        "q": "What is hummus mostly made of?",
+        "a": "Chickpeas",
+        "p": 200
+       },
+       {
+        "q": "Which nut is in marzipan?",
+        "a": "Almond",
+        "p": 300
+       },
+       {
+        "q": "Which spice comes from crocus flowers?",
+        "a": "Saffron",
+        "p": 400,
+        "mc": true,
+        "opts": [
+         "Paprika",
+         "Turmeric",
+         "Saffron",
+         "Cinnamon"
+        ],
+        "ok": 2
+       },
+       {
+        "q": "What color is banana yellow?",
+        "a": "",
+        "p": 500,
+        "color": true,
+        "hex": "#FFE135",
+        "hsl": {
+         "h": 51,
+         "s": 100,
+         "l": 60
+        }
+       }
+      ],
+      "ex": {
+       "q": "What color is a tomato?",
+       "a": "",
+       "p": 0,
+       "color": true,
+       "hex": "#E5341F",
+       "hsl": {
+        "h": 6,
+        "s": 79,
+        "l": 51
+       }
+      }
+     },
+     {
+      "name": "Space",
+      "cells": [
+       {
+        "q": "Which planet is closest to the Sun?",
+        "a": "Mercury",
+        "p": 100
+       },
+       {
+        "q": "Which one is the Red Planet?",
+        "a": "Mars",
+        "p": 200
+       },
+       {
+        "q": "What is our biggest planet?",
+        "a": "Jupiter",
+        "p": 300,
+        "mc": true,
+        "opts": [
+         "Saturn",
+         "Jupiter",
+         "Neptune",
+         "Earth"
+        ],
+        "ok": 1,
+        "hints": [
+         "It has a giant red spot."
+        ]
+       },
+       {
+        "q": "Which planet spins on its side?",
+        "a": "Uranus",
+        "p": 400
+       },
+       {
+        "q": "Which big galaxy is closest to ours?",
+        "a": "Andromeda",
+        "p": 500
+       }
+      ],
+      "ex": {
+       "q": "Which one is in space?",
+       "a": "",
+       "p": 0,
+       "mc": true,
+       "opts": [
+        "The Moon",
+        "My couch",
+        "Belgium"
+       ],
+       "ok": 0
+      }
+     },
+     {
+      "name": "Places",
+      "cells": [
+       {
+        "q": "What is the capital of Japan?",
+        "a": "Tokyo",
+        "p": 100
+       },
+       {
+        "q": "Which continent is the coldest?",
+        "a": "Antarctica",
+        "p": 200
+       },
+       {
+        "q": "Which ocean is the biggest?",
+        "a": "The Pacific",
+        "p": 300
+       },
+       {
+        "q": "What is the capital of Australia?",
+        "a": "Canberra",
+        "p": 400,
+        "all": true
+       },
+       {
+        "q": "Name a country that hosted the Olympics.",
+        "a": "France",
+        "p": 500,
+        "hints": [
+         "The Eiffel Tower stands there.",
+         "They speak French.",
+         "The capital is Paris."
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Your body",
+      "cells": [
+       {
+        "q": "How many teeth are in a full adult set?",
+        "a": "32",
+        "p": 100,
+        "all": true
+       },
+       {
+        "q": "What is your largest organ?",
+        "a": "Your skin",
+        "p": 200
+       },
+       {
+        "q": "Where is your smallest bone?",
+        "a": "In your ear",
+        "p": 300
+       },
+       {
+        "q": "How many bones does an adult have?",
+        "a": "206",
+        "p": 400
+       },
+       {
+        "q": "What does sternutation mean?",
+        "a": "Sneezing",
+        "p": 500
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "cols": 3,
+    "rows": 3,
+    "cats": [
+     {
+      "name": "Cheese",
+      "cells": [
+       {
+        "q": "Which cheese is famous for its holes?",
+        "a": "Swiss cheese",
+        "p": 100
+       },
+       {
+        "q": "Which cheese goes on a Margherita pizza?",
+        "a": "Mozzarella",
+        "p": 200
+       },
+       {
+        "q": "Which squeaky cheese comes from Cyprus?",
+        "a": "Halloumi",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Sweets",
+      "cells": [
+       {
+        "q": "Which bean is chocolate made from?",
+        "a": "The cocoa bean",
+        "p": 100
+       },
+       {
+        "q": "What makes gummy bears chewy?",
+        "a": "Gelatin",
+        "p": 200
+       },
+       {
+        "q": "What is cotton candy made of?",
+        "a": "Sugar",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Drinks",
+      "cells": [
+       {
+        "q": "What fruit is cider made from?",
+        "a": "Apples",
+        "p": 100
+       },
+       {
+        "q": "Matcha is a powder made from what?",
+        "a": "Green tea leaves",
+        "p": 200
+       },
+       {
+        "q": "What are the pearls in bubble tea made of?",
+        "a": "Tapioca",
+        "p": 300
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "last": {
+   "topic": "Sharks",
+   "q": "How many bones does a shark have?",
+   "a": "Zero",
+   "p": 0,
+   "all": true
+  }
+ },
+ {
+  "id": "b",
+  "name": "Snack Attack",
+  "boards": [
+   {
+    "cols": 3,
+    "rows": 3,
+    "cats": [
+     {
+      "name": "Cheese",
+      "cells": [
+       {
+        "q": "Which cheese is famous for its holes?",
+        "a": "Swiss cheese",
+        "p": 100
+       },
+       {
+        "q": "Which cheese goes on a Margherita pizza?",
+        "a": "Mozzarella",
+        "p": 200
+       },
+       {
+        "q": "Which squeaky cheese comes from Cyprus?",
+        "a": "Halloumi",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Sweets",
+      "cells": [
+       {
+        "q": "Which bean is chocolate made from?",
+        "a": "The cocoa bean",
+        "p": 100
+       },
+       {
+        "q": "What makes gummy bears chewy?",
+        "a": "Gelatin",
+        "p": 200
+       },
+       {
+        "q": "What is cotton candy made of?",
+        "a": "Sugar",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Drinks",
+      "cells": [
+       {
+        "q": "What fruit is cider made from?",
+        "a": "Apples",
+        "p": 100
+       },
+       {
+        "q": "Matcha is a powder made from what?",
+        "a": "Green tea leaves",
+        "p": 200
+       },
+       {
+        "q": "What are the pearls in bubble tea made of?",
+        "a": "Tapioca",
+        "p": 300
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "last": {
+   "topic": "Sushi",
+   "q": "What is most wasabi outside Japan really made of?",
+   "a": "Horseradish",
+   "p": 0,
+   "all": true
+  }
+ },
+ {
+  "id": "c",
+  "name": "Team Night",
+  "boards": [
+   {
+    "cols": 3,
+    "rows": 3,
+    "cats": [
+     {
+      "name": "Describe it",
+      "cells": [
+       {
+        "q": "What is it?",
+        "a": "A pineapple",
+        "p": 100,
+        "pair": true,
+        "w": "Describe a pineapple. Three words max!"
+       },
+       {
+        "q": "What is it?",
+        "a": "A volcano",
+        "p": 200,
+        "pair": true,
+        "w": "Describe a volcano without saying \"hot\"."
+       },
+       {
+        "q": "Who is it?",
+        "a": "A pirate",
+        "p": 300,
+        "pair": true,
+        "w": "Describe a pirate in one word."
+       }
+      ]
+     },
+     {
+      "name": "Sweets",
+      "cells": [
+       {
+        "q": "Which bean is chocolate made from?",
+        "a": "The cocoa bean",
+        "p": 100,
+        "team": true
+       },
+       {
+        "q": "Name a sweet that everyone likes.",
+        "a": "",
+        "p": 200,
+        "match": true
+       },
+       {
+        "q": "What is cotton candy made of?",
+        "a": "Sugar",
+        "p": 300
+       }
+      ],
+      "ex": {
+       "q": "Name a color.",
+       "a": "",
+       "p": 0,
+       "match": true
+      }
+     },
+     {
+      "name": "Drinks",
+      "cells": [
+       {
+        "q": "Name a hot drink.",
+        "a": "",
+        "p": 100,
+        "match": true
+       },
+       {
+        "q": "Matcha is a powder made from what?",
+        "a": "Green tea leaves",
+        "p": 200
+       },
+       {
+        "q": "What are the pearls in bubble tea made of?",
+        "a": "Tapioca",
+        "p": 300,
+        "team": true
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "last": {
+   "topic": "Teamwork",
+   "q": "How many players are in a football team on the field?",
+   "a": "Eleven",
+   "p": 0,
+   "all": true
+  }
+ }
+]

@@ -1,0 +1,48 @@
+// Loads a room together with its quiz, and changes it safely. Server only.
+import { rng } from '@/core/realtime/server';
+import { RuleError, type Room, type RoomContext } from '@/core/room/types';
+import { getStore } from '@/core/storage/store';
+import { roomContext, stockQuiz } from './server';
+
+/** Without a sign of life for this long, someone else may take over. */
+export const AWAY_MS = 45_000;
+
+// A stored quiz never changes (a new version gets a new ref), so it can be kept in memory for speed.
+const cache = new Map<string, unknown>();
+async function contentOf(ref: string): Promise<unknown> {
+  if (!ref) return stockQuiz;
+  const hit = cache.get(ref) ?? (await getStore().getContent(ref));
+  if (!hit) throw new RuleError('The quiz of this party is gone. Load it again.');
+  cache.delete(ref);
+  cache.set(ref, hit);
+  if (cache.size > 30) cache.delete(cache.keys().next().value!);
+  return hit;
+}
+
+export async function awayPlayers(room: Room, now: number): Promise<string[]> {
+  const seen = await getStore().lastSeen(room.code);
+  return room.players.filter((p) => now - (seen[p.id] ?? 0) > AWAY_MS).map((p) => p.id);
+}
+
+export async function contextFor(room: Room, needAway = false): Promise<RoomContext> {
+  return roomContext(rng, await contentOf(room.contentRef), needAway ? await awayPlayers(room, Date.now()) : []);
+}
+
+const CHANGED = Symbol('quiz changed');
+/**
+ * Runs `fn` atomically on the latest room, with the quiz that belongs to it.
+ * If the host swaps the quiz in the same moment, it starts again with the new one.
+ */
+export async function changeRoom(code: string, fn: (room: Room, ctx: RoomContext) => Room | null, needAway = false): Promise<Room | null | undefined> {
+  for (let i = 0; i < 5; i++) {
+    const seen = await getStore().get(code);
+    if (!seen) return undefined;
+    const ctx = await contextFor(seen, needAway);
+    try {
+      return await getStore().update(code, (room) => { if (room.contentRef !== seen.contentRef) throw CHANGED; return fn(room, ctx); });
+    } catch (e) {
+      if (e !== CHANGED) throw e;
+    }
+  }
+  throw new RuleError('That did not work. Try again.');
+}
