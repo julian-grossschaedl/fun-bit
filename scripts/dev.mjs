@@ -2,6 +2,9 @@
 // and prints the addresses to open.
 import { spawn } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
+import { createRequire } from 'node:module';
+
+const nextBin = createRequire(import.meta.url).resolve('next/dist/bin/next');
 
 const port = process.env.PORT || '3000';
 const lan = Object.values(networkInterfaces())
@@ -16,5 +19,5 @@ for (const ip of lan) console.log(`  On phones (Wi-Fi): http://${ip}:${port}`);
 if (!lan.length) console.log('  (No Wi-Fi address found. Phones cannot join right now.)');
 console.log(`\n  If Windows asks, allow Node.js on Private networks.\n${line}\n`);
 
-const child = spawn('npx', ['next', 'dev', '-H', '0.0.0.0', '-p', port], { stdio: 'inherit', shell: true });
+const child = spawn(process.execPath, [nextBin, 'dev', '-H', '0.0.0.0', '-p', port], { stdio: 'inherit' });
 child.on('exit', (code) => process.exit(code ?? 0));
