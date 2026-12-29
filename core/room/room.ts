@@ -77,6 +77,8 @@ export function startProblem(
   const teams = isTeams(room.settings, game);
   if (!teams && content.teamBoards.length) return boardsText(content.teamBoards) + ' not eligible for solo.';
   if (n < game.min) return `Needs ${game.min} players. You have ${n}.`;
+  const own = game.problem?.(n, (key) => settingValue(game, room.settings, key), content);
+  if (own) return own;
   if (teams) {
     const count = teamCount(room.settings, game), gameHost = gameHostId(room);
     const at = room.players.filter((p) => p.id !== gameHost).map((p) => teamIndex(room.teamOf, p.id, count));
@@ -153,6 +155,7 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
     throw new RuleError('The game is starting.');
   }
 
+  let silent = false;
   const change = (): Room | null => {
     switch (action.type) {
       case 'ready':
@@ -161,7 +164,12 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
         hostOnly();
         const next = ctx.game(action.game);
         if (!next) throw new RuleError('This game does not exist.');
-        return next.id === room.game ? room : { ...room, game: next.id, settings: {} };
+        if (next.id === room.game) return room;
+        const { [next.id]: mine, ...rest } = room.shelf ?? {};
+        return {
+          ...room, game: next.id, settings: {}, contentOld: '', shelf: { ...rest, [room.game]: { content: room.content, contentRef: room.contentRef } },
+          ...(mine ?? { content: ctx.stock(next.id), contentRef: '' }),
+        };
       }
       case 'set': {
         hostOnly();
@@ -198,8 +206,8 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
         const problem = startProblem(room, game, room.content);
         if (problem) throw new RuleError(problem);
         const teamOf = isTeams(room.settings, game) ? fillTeams(room, teamCount(room.settings, game)) : room.teamOf;
-        const next = { ...room, teamOf };
-        return { ...next, startAt: now + COUNTDOWN_MS, play: ctx.rules(room.game)?.create(next, ctx.content, ctx.rng) ?? null };
+        const next = { ...room, teamOf, startAt: now + COUNTDOWN_MS };
+        return { ...next, play: ctx.rules(room.game)?.create(next, ctx.content, ctx.rng) ?? null };
       }
       case 'backToLobby':
         if (gameHostId(room) !== playerId) hostOnly();
@@ -215,11 +223,12 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
       case 'game': {
         const rules = ctx.rules(room.game);
         if (!rules || !room.play || room.startAt === null || now < room.startAt) return room;
-        const { play, teamOf } = rules.apply(room, ctx.content, action.action, playerId, now, ctx.rng);
+        const { play, teamOf, quiet } = rules.apply(room, ctx.content, action.action, playerId, now, ctx.rng);
+        silent = !!quiet;
         return play === room.play && !teamOf ? room : { ...room, play, teamOf: teamOf ?? room.teamOf };
       }
     }
   };
   const next = change();
-  return next && next !== room ? touch(next, now) : next;
+  return next && next !== room && !silent ? touch(next, now) : next;
 }

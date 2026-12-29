@@ -30,7 +30,7 @@ export const GET = (req: NextRequest, { params }: { params: Promise<{ code: stri
   let stop = () => {};
   const stream = new ReadableStream<Uint8Array>({
     async start(out) {
-      let open = true, unsubscribe = () => {}, away = '', sent = 0;
+      let open = true, unsubscribe = () => {}, away = '', sent = 0, last = '';
       const began = Date.now();
       const close = () => {
         if (!open) return;
@@ -50,7 +50,11 @@ export const GET = (req: NextRequest, { params }: { params: Promise<{ code: stri
           return close();
         }
         sent = room.version;
-        write(`data: ${JSON.stringify(viewRoom(room, viewer, Date.now(), origin, await contextFor(room)))}\n\n`);
+        const now = Date.now(), view = viewRoom(room, viewer, now, origin, await contextFor(room)), same = JSON.stringify({ ...view, now: 0 });
+        // Nothing new for this person. Sending it anyway would tell them that someone did something in secret.
+        if (same === last) return;
+        last = same;
+        write(`data: ${JSON.stringify(view)}\n\n`);
       };
       // One at a time, so an older view is never sent after a newer one. Changes in between are sent together.
       let busy = false, more = false;

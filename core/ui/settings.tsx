@@ -31,6 +31,8 @@ export function NotEligible({ view, game, send }: { view: RoomView; game: GameIn
 
 /** What the game adds to the "Quiz" tab. The lobby itself knows nothing about boards and questions. */
 export type QuizTools = {
+  /** Replaces the quiz row, for games that have something else than boards. */
+  panel?: ReactNode;
   /** False when the quiz sits on another player's device. */
   canEdit: boolean;
   dirty: boolean;
@@ -53,13 +55,14 @@ export function SettingsDialog({ view, game, send, quiz, onClose }: { view: Room
         <CloseButton label="Close settings" onClick={onClose} />
       </div>
       <div className="stabs" role="group" aria-label="Settings groups">
-        {TABS.map(([key, label, icon]) => (
+        {TABS.filter(([key]) => key === 'quiz' || game.settings.some((d) => d.tab === key)).map(([key, label, icon]) => (
           <button key={key} type="button" className={'px btn small stab ' + (key === tab ? 'yellow' : 'plain')} aria-pressed={key === tab} onClick={() => setTab(key)}><Icon name={icon} /><span>{label}</span></button>
         ))}
       </div>
       <div className="dbody setb">
         <NotEligible view={view} game={game} send={send} />
-        {tab === 'quiz' && (
+        {tab === 'quiz' && quiz.panel}
+        {tab === 'quiz' && !quiz.panel && (
           <div className="srow">
             <div className="sl"><h3 className="pf">Quiz</h3><p>The boards you will play, in order.</p></div>
             <div className="sc">

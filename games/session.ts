@@ -6,15 +6,15 @@ import { changeContent } from '@/core/room/room';
 import { getStore } from '@/core/storage/store';
 import { infoOf, type Quiz, type Where } from './big-brain-board/quiz-file/quiz';
 import { editQuestion } from './big-brain-board/rules/apply';
-import { mediaOk, roomContext, stockQuiz } from './server';
+import { mediaOk, roomContext, stockOf } from './server';
 
 /** Without a sign of life for this long, someone else may take over. */
 export const AWAY_MS = 45_000;
 
 // A stored quiz never changes (a new version gets a new ref), so it can be kept in memory for speed.
 const cache = new Map<string, unknown>();
-async function contentOf(ref: string): Promise<unknown> {
-  if (!ref) return stockQuiz;
+async function contentOf({ contentRef: ref, game }: Pick<Room, 'contentRef' | 'game'>): Promise<unknown> {
+  if (!ref) return stockOf(game).content;
   const hit = cache.get(ref) ?? (await getStore().getContent(ref));
   if (!hit) throw new RuleError('The quiz of this party is gone. Load it again.');
   cache.delete(ref);
@@ -29,7 +29,7 @@ export async function awayPlayers(room: Room, now: number): Promise<string[]> {
 }
 
 export async function contextFor(room: Room, needAway = false): Promise<RoomContext> {
-  return roomContext(rng, await contentOf(room.contentRef), needAway ? await awayPlayers(room, Date.now()) : []);
+  return roomContext(rng, await contentOf(room), needAway ? await awayPlayers(room, Date.now()) : []);
 }
 
 const CHANGED = Symbol('quiz changed');
@@ -43,7 +43,7 @@ export async function changeRoom(code: string, fn: (room: Room, ctx: RoomContext
     if (!seen) return undefined;
     const ctx = await contextFor(seen, needAway);
     try {
-      return await getStore().update(code, (room) => { if (room.contentRef !== seen.contentRef) throw CHANGED; return fn(room, ctx); });
+      return await getStore().update(code, (room) => { if (room.contentRef !== seen.contentRef || room.game !== seen.game) throw CHANGED; return fn(room, ctx); });
     } catch (e) {
       if (e !== CHANGED) throw e;
     }
@@ -57,7 +57,8 @@ export async function changeQuestion(code: string, playerId: string, where: Wher
   for (let i = 0; i < 5; i++) {
     const seen = await store.get(code);
     if (!seen) return undefined;
-    const quiz = (await contentOf(seen.contentRef)) as Quiz, edit = (room: Room) => editQuestion(room, quiz, where, tile, playerId, Date.now(), mediaOk);
+    if (seen.game !== 'quiz') throw new RuleError('That does not work in this game.');
+    const quiz = (await contentOf(seen)) as Quiz, edit = (room: Room) => editQuestion(room, quiz, where, tile, playerId, Date.now(), mediaOk);
     const next = edit(seen).quiz, ref = randomBytes(12).toString('hex');
     await store.putContent(ref, next);
     try {

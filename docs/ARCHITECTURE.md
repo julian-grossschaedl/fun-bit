@@ -44,10 +44,18 @@ the server only accepts it if the deadline really passed.
 
 1. Create `games/<new-id>/` with `rules/`, `view/`, `components/` and a `README.md`.
 2. Describe it for the lobby as a `GameInfo` (`core/game-contract.ts`): title, card art, players, settings, team names.
-3. Add it to `games/registry.ts` (safe for the browser) and its quizzes to `games/server.ts` (server only). The lobby shows the card.
-4. Write tests for the rules and for `viewFor` (what each role may and may not see).
+3. Add it to `games/registry.ts` (safe for the browser). The lobby shows the card, with its art from `public/art/` (96x54).
+4. In `games/server.ts` (server only) add its `GameRules` to `RULES`, its starting questions to `stockOf`, and the check for questions from a browser to `checkContent`.
+5. In `app/party-app.tsx` add its game screen, its TV screen and, if it does not use boards, its question editor (`panel` in `QuizTools`).
+6. Write tests for the rules and for the view (what each role may and may not see), and a page in `docs/games/`.
 
-The contract for the game itself (rules, `viewFor`, screens) is added with phases 1 and 4.
+`games/whos-cheating/` is the small example to copy from.
+
+**Switching games:** each game keeps its own questions. The ones of the other games wait in `room.shelf`.
+
+## Secret actions
+Normally every change raises `room.version`, and everyone gets the new view. For an action nobody may notice, the rules return `quiet: true`:
+the version stays the same, and the events stream sends nothing to people whose view did not change. Used for peeking in Who's Cheating?.
 
 ## The lobby today
 

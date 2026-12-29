@@ -1,11 +1,15 @@
 # Fun Bit
 
 A party quiz website. Up to 12 people join a room with a code from their own phone or computer.
-One real game for now: **Big Brain Board**.
+Two games: **Big Brain Board** and **Who's Cheating?** ([rules](docs/games/whos-cheating.md)).
+
+It is online at https://fun-bit-sigma.vercel.app. Everyone can host a party there, nothing to install.
 
 > Work in progress. See [docs/PROGRESS.md](docs/PROGRESS.md) for what is done.
 
-## Start it
+## Start it on your computer
+
+Only needed to change something. To play, use the website.
 
 You need [Node.js](https://nodejs.org) 20.9 or newer.
 
@@ -35,7 +39,8 @@ The second one opens several browsers and plays through the lobby. It needs Goog
 
 ## Deploy it
 
-Comes later (phase 6, Vercel).
+The website runs on Vercel (project `fun-bit`) with Redis for the parties. Every push to `main` puts a new version online.
+Parties keep running, because they are stored in Redis and not on the server.
 
 ## Where things are
 

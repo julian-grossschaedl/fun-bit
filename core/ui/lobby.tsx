@@ -16,7 +16,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function summary(view: RoomView, game: GameInfo): string {
   const free = settingValue(game, view.settings, 'minus') === 'none';
   return [
-    plural(view.content.boards, 'board'),
+    view.content.boards ? plural(view.content.boards, 'board') : plural(view.content.questions, 'question'),
     ...game.settings.filter((d) => !(d.key === 'below' && free)).map((d) => d.say?.(settingValue(game, view.settings, d.key))),
     'Game host: ' + (view.players.find((p) => p.id === view.gameHost)?.name ?? ''),
   ].filter(Boolean).join(', ');

@@ -5,8 +5,7 @@ import { parseCode } from '@/core/room/input';
 import { setContent } from '@/core/room/room';
 import { RuleError } from '@/core/room/types';
 import { getStore } from '@/core/storage/store';
-import { infoOf } from '@/games/big-brain-board/quiz-file/quiz';
-import { checkQuiz } from '@/games/server';
+import { checkContent } from '@/games/server';
 
 /** The lobby host puts a quiz into the room. Everyone else only ever hears its name and size. */
 export const POST = (req: NextRequest, { params }: { params: Promise<{ code: string }> }) => answer(async () => {
@@ -15,16 +14,17 @@ export const POST = (req: NextRequest, { params }: { params: Promise<{ code: str
   const id = playerIdOf(device(req).secret, room.code);
   if (room.hostId !== id) throw new RuleError('Only the host can do that.');
   await guardSpeed(`quiz:${id}`, 30, 60_000);
-  const quiz = checkQuiz(await readJson(req, 2_000_000));
-  if (!quiz) throw new RuleError('That is not a quiz.');
+  const checked = checkContent(room.game, await readJson(req, 2_000_000));
+  if (!checked) throw new RuleError('That is not a quiz.');
 
   const ref = randomBytes(12).toString('hex');
   let before: string[] = [];
-  await store.putContent(ref, quiz);
+  await store.putContent(ref, checked.content);
   try {
     const next = await store.update(room.code, (r) => {
+      if (r.game !== room.game) throw new RuleError('The host picked another game.');
       before = [r.contentRef, r.contentOld ?? ''];
-      return setContent(r, infoOf(quiz), ref, id, Date.now());
+      return setContent(r, checked.info, ref, id, Date.now());
     });
     if (!next) { await store.dropContent(ref); return notFound(); }
   } catch (e) {

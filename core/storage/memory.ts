@@ -35,6 +35,7 @@ export class MemoryStore implements RoomStore {
     this.rooms.delete(room.code);
     this.contents.delete(room.contentRef);
     this.contents.delete(room.contentOld ?? '');
+    for (const x of Object.values(room.shelf ?? {})) this.contents.delete(x.contentRef);
     this.presence.delete(room.code);
   }
 

@@ -12,8 +12,9 @@ const uploaded = new Map<string, string>();
 
 export type Quizzes = ReturnType<typeof useQuizzes>;
 
-export function useQuizzes(code: string, view: RoomView) {
-  const isHost = view.me === view.hostId;
+/** `active` is false while the host has picked another game. */
+export function useQuizzes(code: string, view: RoomView, active = true) {
+  const isHost = active && view.me === view.hostId;
   const [saved, setSaved] = useState<Quiz[]>([]);
   /** null while loading, or when the room uses a quiz from another player's device. */
   const [work, showWork] = useState<Work | null>(null);

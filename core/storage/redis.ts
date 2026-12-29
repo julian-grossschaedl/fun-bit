@@ -6,14 +6,16 @@ type Listener = (event?: unknown) => void;
 
 /**
  * Saves a room only if nobody changed it since it was read, keeps its quiz alive as long as the room, and tells everyone.
- * KEYS: room, players seen, old quiz, new quiz, channel. ARGV: old room, new room ('' = delete), time to live.
+ * KEYS: room, players seen, old quiz, new quiz, channel, then the quizzes of the other games. ARGV: old room, new room ('' = delete), time to live.
  */
 const SWAP = `
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 if ARGV[2] == '' then redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
+  for i = 6, #KEYS do redis.call('DEL', KEYS[i]) end
 else
   redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
   redis.call('PEXPIRE', KEYS[4], ARGV[3])
+  for i = 6, #KEYS do redis.call('PEXPIRE', KEYS[i], ARGV[3]) end
 end
 redis.call('PUBLISH', KEYS[5], '')
 return 1`;
@@ -83,7 +85,8 @@ export class RedisStore implements RoomStore {
       const room: Room = JSON.parse(raw), next = fn(room);
       if (next === room) return room;
       const done = await db.eval(SWAP, {
-        keys: [this.key('room', code), this.key('seen', code), this.key('quiz', room.contentRef), this.key('quiz', next?.contentRef ?? ''), this.key('news', code)],
+        keys: [this.key('room', code), this.key('seen', code), this.key('quiz', room.contentRef), this.key('quiz', next?.contentRef ?? ''), this.key('news', code),
+          ...Object.values((next ?? room).shelf ?? {}).map((x) => this.key('quiz', x.contentRef))],
         arguments: [raw, next ? JSON.stringify(next) : '', String(ROOM_TTL_MS)],
       });
       if (done === 1) return next;

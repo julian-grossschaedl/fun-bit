@@ -19,6 +19,10 @@ import { GameScreen, ReactionLayer, TvGame } from '@/games/big-brain-board/compo
 import type { PlayView } from '@/games/big-brain-board/view/view';
 import { useQuizzes } from '@/games/big-brain-board/components/use-quizzes';
 import { findGame, GAMES } from '@/games/registry';
+import { CheatScreen, CheatTv } from '@/games/whos-cheating/components/game';
+import { QuestionsPanel } from '@/games/whos-cheating/components/questions';
+import { useQuestions } from '@/games/whos-cheating/components/use-questions';
+import type { CheatView } from '@/games/whos-cheating/view/view';
 
 const WRONG_CODE = [
   'Nope. That party only exists in your head.',
@@ -204,7 +208,7 @@ function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) =>
   };
   return (
     <>
-      {view && (playing ? <GameScreen view={view} play={view.play as PlayView} skew={skew} send={send} react={react} onLeave={leave} /> : <InRoom view={view} skew={skew} send={send} onLeave={leave} />)}
+      {view && (playing ? view.game === 'cheat' ? <CheatScreen view={view} play={view.play as CheatView} skew={skew} send={send} onLeave={leave} /> : <GameScreen view={view} play={view.play as PlayView} skew={skew} send={send} react={react} onLeave={leave} /> : <InRoom view={view} skew={skew} send={send} onLeave={leave} />)}
       <ReactionLayer onReaction={onReaction} />
       {view && online && !error && away.length > 0 && (
         <div className="note gone" role="status"><span>{away.join(' and ')} lost the connection.</span><button type="button" className="px btn small yellow" onClick={() => void send({ type: 'claim' })}><span>Take over as host</span></button></div>
@@ -216,7 +220,7 @@ function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) =>
 
 /** Lobby or board maker. */
 function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; send: (a: RoomAction) => Promise<boolean>; onLeave: () => void }) {
-  const quizzes = useQuizzes(view.code, view), { work } = quizzes;
+  const cheat = view.game === 'cheat', quizzes = useQuizzes(view.code, view, !cheat), { work } = quizzes, questions = useQuestions(view.code, view, cheat);
   const isHost = view.me === view.hostId;
   const [making, showMaker] = useState(() => isHost && isEditing(view.code));
   const setMaking = (on: boolean) => { keepEditing(on ? view.code : ''); showMaker(on); };
@@ -236,6 +240,7 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
     setMaking(false);
   };
   const tools = {
+    panel: cheat ? <QuestionsPanel questions={questions} view={view} /> : undefined,
     canEdit: !!work, dirty: !!work?.dirty,
     onEdit: () => setMaking(true),
     onNew: () => { quizzes.create(); setMaking(true); },
@@ -247,7 +252,7 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
         ? <Maker quizzes={quizzes} quiz={work.quiz} dirty={work.dirty} teams={settingValue(game, view.settings, 'mode') === 'teams'} settings={view.settings}
             onTeams={() => void send({ type: 'set', key: 'mode', value: 'teams' })} onSettings={applySettings} onLobby={() => finish(false)} onUse={() => finish(true)} />
         : <Lobby view={view} games={GAMES} skew={skew} send={send} quiz={tools} startInSettings={settingsOpen} onLeave={onLeave} />}
-      {quizzes.error && <p className="note" role="alert">{quizzes.error}</p>}
+      {(quizzes.error || questions.error) && <p className="note" role="alert">{quizzes.error || questions.error}</p>}
     </>
   );
 }
@@ -260,7 +265,7 @@ export function TvApp({ code }: { code: string }) {
   return (
     <div className="party">
       <Background />
-      {view && !gone && (playing ? <TvGame view={view} play={view.play as PlayView} skew={skew} send={send} react={react} /> : <TvLobby view={view} game={findGame(view.game) ?? GAMES[0]} />)}
+      {view && !gone && (playing ? view.game === 'cheat' ? <CheatTv view={view} play={view.play as CheatView} skew={skew} send={send} /> : <TvGame view={view} play={view.play as PlayView} skew={skew} send={send} react={react} /> : <TvLobby view={view} game={findGame(view.game) ?? GAMES[0]} />)}
       <ReactionLayer onReaction={onReaction} />
       {(gone || !online) && <p className="note" role="status">{gone ? 'There is no party with this code.' : 'Connection lost. Trying again...'}</p>}
     </div>

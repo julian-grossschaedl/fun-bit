@@ -37,6 +37,8 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
 - **2026-12-29** After the first real game: question type "Picker first", changing questions during a game, clocks measured properly
   (decisions 36 to 38, `e2e/live.spec.ts`).
 - **2026-12-29** Quiet sounds for lobby, buttons and game (decision 39, `e2e/sounds.spec.ts`).
+- **2026-12-29** Second game "Who's Cheating?" (decisions 40 to 43): `games/whos-cheating/`, `docs/games/whos-cheating.md`, `e2e/cheating.spec.ts`.
+  The lobby can now hold several games, each with its own questions and settings tabs.
 
 ## Still to do
 - The Redis tests (`core/storage/redis.test.ts`) are skipped without a Redis database. Run them, and the browser tests, against one.

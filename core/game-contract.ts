@@ -21,10 +21,13 @@ export type GameInfo = {
   id: string; title: string; desc: string; min: number; max: number; art: string;
   settings: SettingDef[];
   teamNames: string[];
+  /** Another reason why this game cannot start yet, in words for the lobby. Empty = none. */
+  problem?: (players: number, get: (key: string) => SettingValue, content: ContentInfo) => string;
 };
 
 /** What the lobby may know about the chosen quiz. Never add questions or answers here. */
 export type ContentInfo = {
+  /** `boards` is 0 for games without boards. */
   id: string; name: string; boards: number; questions: number;
   /** Boards (1-based) that only work in teams. */
   teamBoards: number[];
