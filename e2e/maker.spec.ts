@@ -155,7 +155,13 @@ test('make a quiz, save it, reload, use it, export and import it', async ({ brow
   await button(page, 'Done').click();
   await expect(page.locator('.sv')).toHaveCount(4);
 
-  // A new party starts with the quiz used last.
+  // A new party starts with the quiz used last. Leave first, otherwise the address leads back into this one.
+  // An open board maker would get a new party by itself (decision 35), so close it before.
+  await button(page, 'Close').click();
+  await button(page, 'Lobby').click();
+  await expect(page.locator('main.lobby')).toBeVisible();
+  await page.evaluate(() => fetch(`/api/rooms/${location.pathname.slice(-5)}/action`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"type":"leave"}' }));
+  await expect(page.getByText('Your party or theirs?')).toBeVisible();
   await host(page);
   await button(page, 'Settings').click();
   await expect(page.locator('.dlg')).toContainText('Office Party');

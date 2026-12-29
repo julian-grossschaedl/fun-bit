@@ -27,6 +27,9 @@ test('a party of four: join, ready, reload, teams, kick, start, leave', async ({
   await zuzu.page.getByRole('button', { name: 'Let me in!' }).click();
   await joinByLink(pip.page, code, 'Pip');
 
+  // One slot stands for all the free spots.
+  await expect(mochi.page.getByRole('button', { name: 'Invite friends' })).toContainText('8 free spots');
+
   // Everyone sees everyone, live.
   for (const p of [mochi, bean, zuzu, pip]) await expect(p.page.locator('.pl .n')).toHaveCount(4);
   await zuzu.page.getByRole('button', { name: "I'm ready!" }).click();
@@ -67,6 +70,7 @@ test('a party of four: join, ready, reload, teams, kick, start, leave', async ({
 
   // Kick, start, back, leave.
   await mochi.page.getByRole('button', { name: 'Kick Pip' }).click();
+  await shot(mochi.page, 'desktop-kick');
   await mochi.page.getByRole('button', { name: 'Kick', exact: true }).click();
   await expect(pip.page.getByText('The host kicked you out of the lobby. Awkward.')).toBeVisible();
   // Pip may have been alone in a team, so spread the players again.

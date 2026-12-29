@@ -61,6 +61,7 @@ export function useQuizzes(code: string, view: RoomView) {
   useEffect(() => {
     if (!isHost) return;
     let over = false;
+    const before = latest.current;
     void (async () => {
       let list: Quiz[], last: Work | undefined;
       try {
@@ -70,6 +71,8 @@ export function useQuizzes(code: string, view: RoomView) {
       }
       if (over) return;
       setSaved(list);
+      // The host was faster than the loading, for example with "New quiz". Keep what they opened.
+      if (latest.current !== before) return;
       const { content, isStock, startAt } = roomQuiz.current;
       if (last && (isStock || last.quiz.id === content.id)) {
         setWork(last);
@@ -77,7 +80,7 @@ export function useQuizzes(code: string, view: RoomView) {
         if (startAt === null) await publish(last.quiz);
       } else if (isStock) {
         const first = list.find((q) => q.id === content.id) ?? (await readSamples())[0];
-        if (!over && first) { setWork({ quiz: first, dirty: false }); sent.current = first; }
+        if (!over && first && latest.current === before) { setWork({ quiz: first, dirty: false }); sent.current = first; }
       }
     })();
     return () => { over = true; };

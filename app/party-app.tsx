@@ -25,6 +25,33 @@ const WRONG_CODE = [
   'So close! Actually, no. Not close at all.',
 ];
 const PROFILE = 'funbit-profile';
+/** Code of the party I am in, to find the way back after closing the browser. */
+const LAST_ROOM = 'funbit-room';
+const lastRoom = () => { try { return localStorage.getItem(LAST_ROOM) ?? ''; } catch { return ''; } };
+const keepRoom = (code: string) => { try { if (code) localStorage.setItem(LAST_ROOM, code); else localStorage.removeItem(LAST_ROOM); } catch { /* private mode */ } };
+
+/** Code of the party whose board maker is open in this tab, so a reload or a lost party does not close it. */
+const EDITING = 'funbit-editing';
+const isEditing = (code: string) => { try { return sessionStorage.getItem(EDITING) === code; } catch { return false; } };
+const keepEditing = (code: string) => { try { if (code) sessionStorage.setItem(EDITING, code); else sessionStorage.removeItem(EDITING); } catch { /* private mode */ } };
+
+/** The party is gone, for example after a server restart, but its host is still writing a quiz: a new party for them. */
+async function newPartyFor(who: { name: string; look: Look }): Promise<string | null> {
+  await new Promise((r) => setTimeout(r, 500)); // the last letters are saved after 0.3 seconds
+  const res = await hostParty(who);
+  if (!res.ok) return null;
+  keepEditing(res.data.code);
+  return res.data.code;
+}
+
+/** Tries a few times: right after a lost connection the first request often fails. */
+async function findRoom(code: string) {
+  for (let i = 0; ; i++) {
+    const res = await lookUp(code);
+    if (res.ok || res.missing || i === 3) return res;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+}
 
 /** Name and avatar from the last visit. */
 function savedProfile(): { name: string; look: Look } | null {
@@ -49,15 +76,38 @@ export function PartyApp({ code = '' }: { code?: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
+  /** The old party was lost while editing, and this is its replacement. */
+  const [moved, setMoved] = useState(false);
 
   useEffect(() => {
     const p = savedProfile();
     if (p) { setName(p.name); setLook(p.look); }
-    if (!code) return;
+    const back = code || lastRoom();
+    if (!back) return;
     let over = false;
-    void lookUp(code).then((res) => {
+    setScreen({ at: 'loading' });
+    void findRoom(back).then(async (res) => {
       if (over) return;
-      if (res.ok && res.data.joined) return setScreen({ at: 'lobby', code });
+      if (!res.ok && res.missing && p && isEditing(back)) {
+        const fresh = await newPartyFor(p);
+        if (over) return;
+        if (fresh) {
+          keepRoom(fresh);
+          window.history.replaceState(null, '', `/join/${fresh}`);
+          setMoved(true);
+          return setScreen({ at: 'lobby', code: fresh });
+        }
+      }
+      if (res.ok && res.data.joined) {
+        keepRoom(back);
+        window.history.replaceState(null, '', `/join/${back}`);
+        return setScreen({ at: 'lobby', code: back });
+      }
+      if (!code) {
+        // The party I was in is over, or I am not in it any more.
+        if (res.ok || res.missing) keepRoom('');
+        return setScreen({ at: 'name' });
+      }
       if (res.ok) setInvite({ code, host: res.data.host });
       else setBadCode({ code: code.slice(0, 5), error: res.missing ? WRONG_CODE[1]! : res.error });
       setScreen({ at: 'name' });
@@ -69,13 +119,22 @@ export function PartyApp({ code = '' }: { code?: string }) {
     try { localStorage.setItem(PROFILE, JSON.stringify({ name: name.trim(), look })); } catch { /* private mode */ }
     // With the code in the address, reloading brings you back into the room.
     window.history.replaceState(null, '', `/join/${room}`);
+    keepRoom(room);
     setInvite(null); setBadCode({ code: '', error: '' }); setNotice(''); setError('');
     setScreen({ at: 'lobby', code: room });
   };
   const exit = (why: string) => {
+    keepRoom('');
+    keepEditing('');
     window.history.replaceState(null, '', '/');
     setNotice(why);
     setScreen({ at: 'choose' });
+  };
+  const lost = async (old: string) => {
+    const fresh = isEditing(old) ? await newPartyFor({ name, look }) : null;
+    if (!fresh) return exit(GONE.missing);
+    enter(fresh);
+    setMoved(true);
   };
   const knock = async (room: string): Promise<string | void> => {
     setBusy(true);
@@ -105,7 +164,10 @@ export function PartyApp({ code = '' }: { code?: string }) {
         <ChooseScreen name={name.trim() || 'you'} look={look} notice={notice} startCode={badCode.code} startError={badCode.error} busy={busy}
           onBack={() => { setNotice(''); setScreen({ at: 'name' }); }} onHost={host} onJoin={knock} />
       )}
-      {screen.at === 'lobby' && <Room key={screen.code} code={screen.code} onExit={exit} />}
+      {screen.at === 'lobby' && <Room key={screen.code} code={screen.code} onExit={exit} onLost={() => void lost(screen.code)} />}
+      {moved && screen.at === 'lobby' && (
+        <div className="note gone" role="status"><span>The old party ended, so you have a new one: {screen.code}. Your quiz is still here.</span><button type="button" className="px btn small yellow" onClick={() => setMoved(false)}><span>OK</span></button></div>
+      )}
     </div>
   );
 }
@@ -126,9 +188,9 @@ const GONE: Record<Gone, string> = {
   missing: 'That party is over.',
 };
 
-function Room({ code, onExit }: { code: string; onExit: (why: string) => void }) {
+function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) => void; onLost: () => void }) {
   const [leaving, setLeaving] = useState(false);
-  const { view, online, error, skew, send, react, onReaction, away } = useRoom(code, (why) => onExit(leaving ? '' : GONE[why]));
+  const { view, online, error, skew, send, react, onReaction, away } = useRoom(code, (why) => { if (why === 'missing' && !leaving) onLost(); else onExit(leaving ? '' : GONE[why]); });
   const playing = useStarted(view, skew);
   const leave = async () => {
     setLeaving(true);
@@ -149,13 +211,20 @@ function Room({ code, onExit }: { code: string; onExit: (why: string) => void })
 /** Lobby or board maker. */
 function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; send: (a: RoomAction) => Promise<boolean>; onLeave: () => void }) {
   const quizzes = useQuizzes(view.code, view), { work } = quizzes;
-  const [making, setMaking] = useState(false);
+  const isHost = view.me === view.hostId;
+  const [making, showMaker] = useState(() => isHost && isEditing(view.code));
+  const setMaking = (on: boolean) => { keepEditing(on ? view.code : ''); showMaker(on); };
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const isHost = view.me === view.hostId, game = findGame(view.game) ?? GAMES[0];
+  const game = findGame(view.game) ?? GAMES[0];
 
   const applySettings = async (s: Settings) => { for (const [key, value] of Object.entries(s)) await send({ type: 'set', key, value }); };
   /** The room gets the new version when the host leaves the board maker. */
   const finish = async (toSettings: boolean) => {
+    if (!isHost) {
+      // Someone took over while the quiz was being written. It stays on this device.
+      quizzes.say(`${view.players.find((p) => p.id === view.hostId)?.name} is the host now. Your quiz is kept on this device.`);
+      return setMaking(false);
+    }
     if (!work || !(await quizzes.publish(work.quiz))) return;
     setSettingsOpen(toSettings);
     setMaking(false);
@@ -168,7 +237,7 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
   };
   return (
     <>
-      {making && isHost && work
+      {making && work
         ? <Maker quizzes={quizzes} quiz={work.quiz} dirty={work.dirty} teams={settingValue(game, view.settings, 'mode') === 'teams'} settings={view.settings}
             onTeams={() => void send({ type: 'set', key: 'mode', value: 'teams' })} onSettings={applySettings} onLobby={() => finish(false)} onUse={() => finish(true)} />
         : <Lobby view={view} games={GAMES} skew={skew} send={send} quiz={tools} startInSettings={settingsOpen} onLeave={onLeave} />}

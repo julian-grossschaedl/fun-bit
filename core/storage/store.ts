@@ -1,7 +1,8 @@
 import type { Room } from '../room/types';
 import { MemoryStore, type MemoryData } from './memory';
+import { RedisStore } from './redis';
 
-/** Where rooms live. Everything is async, so the Redis version (phase 6) fits the same interface. */
+/** Where rooms live. In memory on this computer, in Redis when `REDIS_URL` is set. */
 export interface RoomStore {
   /** Saves a new room. False when the code is taken. */
   create(room: Room): Promise<boolean>;
@@ -30,7 +31,14 @@ export interface RoomStore {
 // Next.js can load this file more than once (hot reload, one bundle per route), so the data sits on globalThis.
 // Only the data, not the store itself: otherwise old code would live on after a change.
 // Raise the number in the name when the shape of Room changes.
-const shared = globalThis as typeof globalThis & { funBitData3?: MemoryData };
-const store = new MemoryStore(Date.now, (shared.funBitData3 ??= {}));
+const shared = globalThis as typeof globalThis & { funBitData3?: MemoryData; funBitRedis3?: RedisStore };
+let memory: MemoryStore | undefined;
 
-export const getStore = (): RoomStore => store;
+export function getStore(): RoomStore {
+  const url = process.env.REDIS_URL;
+  // Test versions on Vercel use the same database as the real site, so each has its own keys.
+  if (url) return (shared.funBitRedis3 ??= new RedisStore(url, `funbit3:${process.env.VERCEL_ENV ?? 'local'}`));
+  // Memory would seem to work there, and then lose players at random.
+  if (process.env.VERCEL) throw new Error('REDIS_URL is missing. Connect a Redis database to this Vercel project.');
+  return (memory ??= new MemoryStore(Date.now, (shared.funBitData3 ??= {})));
+}

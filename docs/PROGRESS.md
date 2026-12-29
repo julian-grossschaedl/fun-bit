@@ -11,7 +11,7 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
 | 3 | Board maker: question types, media, examples, final, save/load/files | Built, waiting for the user's OK |
 | 4 | Game: full round, final bet, winner, sounds, reactions, TV | Built, waiting for the user's OK |
 | 5 | Check: Playwright multi-browser tests, screenshot comparison | Mostly done. Missing: real phones |
-| 6 | Vercel: Redis, Blob, env vars, deploy (only after user OK) | — |
+| 6 | Vercel: Redis, Blob, env vars, deploy (only after user OK) | Deployed (project `fun-bit`), waiting for the user's OK |
 
 ## Log
 - **2026-12-28** Phase 0: removed the CRA starter (commit "Remove Create React App starter"), set up
@@ -30,10 +30,11 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
   checks them on a phone, a computer and the TV.
 
 - **2026-12-28** Question editor reworked: tabs, answer types as cards, warning for unfinished questions (decision 33).
+- **2026-12-29** Phase 6: `RedisStore` (`core/storage/redis.ts`), uploads straight to Vercel Blob (`core/media/blob.ts`), streams that renew
+  before the time limit, and players who find their way back (`e2e/reconnect.spec.ts`).
+- **2026-12-29** Lobby: quiet kick button and one invite slot (decision 34). The board maker stays open after a reload, a lost party
+  or a host change (decision 35, `e2e/editing.spec.ts`).
 
-## Still to do for phase 6 (Vercel)
-- `RedisStore` behind `RoomStore` (`core/storage/store.ts`): `update` must be atomic across servers, `subscribe`/`publish` need Redis pub/sub,
-  plus `seen`, `hits`, contents, and an expiry on every key. Run the browser tests against it.
-- Vercel Blob behind `core/media/store.ts`: request bodies are limited to 4.5 MB, so the browser uploads directly. Delete old files on a schedule.
-- The events stream ends when the function reaches its time limit (300 s by default). `EventSource` connects again by itself; check that nobody notices.
-- Nothing is deployed, and no account or store was created. Ask before anything that could cost money.
+## Still to do
+- The Redis tests (`core/storage/redis.test.ts`) are skipped without a Redis database. Run them, and the browser tests, against one.
+- Try it on real phones.

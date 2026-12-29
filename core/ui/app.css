@@ -41,3 +41,24 @@ body { margin: 0; background: #3F8DFB; }
 
 /* The upload buttons are labels, but should not look like the labels above text fields. */
 .field .med label.btn { justify-content: center; margin-bottom: 0; font-weight: 400; }
+
+/* Lobby: a quiet kick button, and one invite slot for all the free spots (decision 34). */
+.party .pl.hask { padding-right: 4px; }
+.party .out { flex: none; width: 44px; height: 44px; margin: -4px 0 -4px -6px; display: flex; align-items: center; justify-content: center; color: #75658F; }
+.out > span { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; }
+.out:active > span { background: #FFB3BF; color: #A3143A; }
+@media (hover: hover) { .out:hover > span { background: #FFB3BF; color: #A3143A; } }
+.party .out:focus-visible { outline-color: #2A1248; outline-offset: -5px; }
+.pp .list .invli { grid-column: 1 / -1; }
+.party .inv { width: 100%; min-height: 64px; flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: 3px dashed #A78FC4; color: #4B3E66; text-align: left; }
+.party .inv:active { background: #F1E4FF; border-color: #7A3CF0; }
+@media (hover: hover) { .party .inv:hover { background: #F1E4FF; border-color: #7A3CF0; } }
+.party .inv:focus-visible { outline-color: #2A1248; outline-offset: -3px; }
+.inv > svg { flex: none; margin-left: auto; }
+.gst { display: flex; flex: none; }
+.gst { gap: 4px; }
+/* The top third of an avatar is room for a hat, which these do not wear. */
+.gst .av { width: 28px; height: 35px; margin-top: -11px; opacity: .45; }
+.it { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.it strong { font-size: 25px; font-weight: 400; }
+.it small { font-size: 14px; }

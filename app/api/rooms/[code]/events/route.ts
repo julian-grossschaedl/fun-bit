@@ -7,11 +7,15 @@ import { getStore } from '@/core/storage/store';
 import { awayPlayers, contextFor } from '@/games/session';
 
 const BEAT_MS = 15_000;
+/** Vercel stops every request after `maxDuration` seconds. Before that, the browser is asked to connect again. */
+export const maxDuration = 300;
+const RENEW_MS = 240_000;
 
 /**
  * Live updates. Sends the full view of this one person on connect and after every change.
  * `event: gone` = you are not in this room (any more), stop listening. `event: fx` = a reaction.
- * `event: away` = names of hosts who lost the connection.
+ * `event: away` = names of hosts who lost the connection. `event: beat` = answer with POST /here, so we know you are still there.
+ * `event: renew` = connect again now, this stream ends soon.
  */
 export const GET = (req: NextRequest, { params }: { params: Promise<{ code: string }> }) => answer(async () => {
   await guardGuessing(req, false);
@@ -26,7 +30,8 @@ export const GET = (req: NextRequest, { params }: { params: Promise<{ code: stri
   let stop = () => {};
   const stream = new ReadableStream<Uint8Array>({
     async start(out) {
-      let open = true, unsubscribe = () => {}, away = '';
+      let open = true, unsubscribe = () => {}, away = '', sent = 0;
+      const began = Date.now();
       const close = () => {
         if (!open) return;
         open = false;
@@ -44,6 +49,7 @@ export const GET = (req: NextRequest, { params }: { params: Promise<{ code: stri
           tell('gone', room ? 'removed' : 'missing');
           return close();
         }
+        sent = room.version;
         write(`data: ${JSON.stringify(viewRoom(room, viewer, Date.now(), origin, await contextFor(room)))}\n\n`);
       };
       // One at a time, so an older view is never sent after a newer one. Changes in between are sent together.
@@ -54,9 +60,12 @@ export const GET = (req: NextRequest, { params }: { params: Promise<{ code: stri
         try { do { more = false; await sendNow(); } while (more && open); } catch { close(); /* the browser connects again */ } finally { busy = false; }
       };
       const checkIn = async () => {
-        write(': still here\n\n');
-        if (viewer !== 'tv') await store.seen(code, id, Date.now());
+        if (Date.now() - began > RENEW_MS) { tell('renew', 0); return close(); }
+        // Not marked as seen here: this stream can stay open long after a phone lost its connection.
+        tell('beat', 0);
         const room = await store.get(code);
+        // Safety net, in case the news about a change got lost.
+        if (!room || room.version !== sent) await send();
         if (!room) return;
         const gone = (await awayPlayers(room, Date.now())).filter((x) => x === room.hostId || x === gameHostId(room));
         const names = room.players.filter((p) => gone.includes(p.id)).map((p) => p.name);
@@ -69,6 +78,7 @@ export const GET = (req: NextRequest, { params }: { params: Promise<{ code: stri
       const leave = await store.subscribe(code, (event) => { if (event === undefined) void send(); else tell('fx', event); });
       if (!open) return leave();
       unsubscribe = leave;
+      if (viewer !== 'tv') await store.seen(code, id, Date.now());
       await send();
       await checkIn().catch(close);
     },

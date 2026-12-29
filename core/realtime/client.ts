@@ -27,10 +27,26 @@ export const lookUp = (code: string) => call<{ host: string; joined: boolean }>(
 
 /** Gives a quiz to the room. Its media must already be uploaded. */
 export const sendQuiz = (code: string, quiz: unknown) => call<unknown>(`/api/rooms/${code}/quiz`, quiz);
-export const uploadMedia = (code: string, kind: MediaKind, file: Blob) => call<{ url: string }>(`/api/rooms/${code}/media?kind=${kind}`, file);
+export async function uploadMedia(code: string, kind: MediaKind, file: Blob): Promise<Answer<{ url: string }>> {
+  const to = `/api/rooms/${code}/media?kind=${kind}`;
+  const ticket = await call<{ put?: string; url?: string }>(`${to}&ticket`, { type: file.type, bytes: file.size });
+  if (!ticket.ok) return ticket;
+  const { put, url } = ticket.data;
+  if (!put || !url) return call<{ url: string }>(to, file);
+  // Straight to Vercel Blob.
+  const res = await fetch(put, { method: 'PUT', body: file, headers: { 'x-content-type': file.type, 'x-vercel-blob-access': 'private' } }).catch(() => null);
+  return res?.ok ? { ok: true, data: { url } } : { ok: false, missing: false, error: 'The upload did not work. Try again.' };
+}
 
 export type Reaction = { k: number; who: string };
 export type Gone = 'removed' | 'missing';
+
+/** The server says something at least every 15 seconds. After this long without a word the connection is dead. */
+const SILENCE_MS = 35_000;
+/** Back on the screen and a beat is late: do not wait any longer. */
+const BEAT_LATE_MS = 17_000;
+/** Shorter breaks are fixed before anyone notices, so they are not worth a message. */
+const HICCUP_MS = 2_000;
 
 /** Keeps my view of a room up to date. Reconnects by itself and then gets the full view again. */
 export function useRoom(code: string, onGone: (why: Gone) => void, tv = false) {
@@ -46,36 +62,62 @@ export function useRoom(code: string, onGone: (why: Gone) => void, tv = false) {
   useEffect(() => { gone.current = onGone; });
 
   useEffect(() => {
-    let best = -Infinity, source: EventSource, retry: ReturnType<typeof setTimeout>, over = false;
-    const end = (why: Gone) => { if (!over) { over = true; source.close(); gone.current(why); } };
+    let best = -Infinity, source: EventSource | undefined, over = false, heard = Date.now();
+    let retry: ReturnType<typeof setTimeout> | undefined, worry: ReturnType<typeof setTimeout> | undefined;
+    const up = () => { heard = Date.now(); clearTimeout(worry); worry = undefined; setOnline(true); };
+    const down = () => { worry ??= setTimeout(() => setOnline(false), HICCUP_MS); };
+    const stop = () => { clearTimeout(retry); source?.close(); };
+    const end = (why: Gone) => { if (!over) { over = true; stop(); gone.current(why); } };
     const open = () => {
-      source = new EventSource(`/api/rooms/${code}/events${tv ? '?tv' : ''}`);
-      source.onopen = () => setOnline(true);
+      if (over) return;
+      stop();
+      heard = Date.now();
+      const mine = source = new EventSource(`/api/rooms/${code}/events${tv ? '?tv' : ''}`);
+      source.onopen = up;
       source.onmessage = (e) => {
         const next: RoomView = JSON.parse(e.data);
-        setOnline(true);
+        up();
         // A slow message only makes this smaller, so the biggest value is the best guess.
         best = Math.max(best, next.now - Date.now());
         setSkew(best);
         setView((old) => (old && old.version > next.version ? old : next));
       };
       source.addEventListener('fx', (e) => onReaction.current?.(JSON.parse((e as MessageEvent).data)));
+      source.addEventListener('beat', () => { up(); if (!tv) void call(`/api/rooms/${code}/here`, {}, 10_000); });
+      source.addEventListener('renew', open);
       source.addEventListener('away', (e) => setAway(JSON.parse((e as MessageEvent).data)));
       source.addEventListener('gone', (e) => end(JSON.parse((e as MessageEvent).data)));
       source.onerror = () => {
-        if (over) return;
-        setOnline(false);
+        if (over || source !== mine) return;
+        down();
         // The browser retries by itself, except after an error page. Then find out if the room still exists.
-        if (source.readyState !== EventSource.CLOSED) return;
+        if (mine.readyState !== EventSource.CLOSED) return;
         retry = setTimeout(async () => {
           const res = await lookUp(code);
-          if (over) return;
+          if (over || source !== mine) return;
           if (!res.ok && res.missing) end('missing'); else open();
         }, 1500);
       };
     };
     open();
-    return () => { over = true; clearTimeout(retry); source.close(); };
+    // A phone that was asleep or changed its network often does not notice that the old connection is dead.
+    const check = () => { if (!document.hidden && Date.now() - heard > SILENCE_MS) { down(); open(); } };
+    const wake = () => { if (!document.hidden && (source?.readyState !== EventSource.OPEN || Date.now() - heard > BEAT_LATE_MS)) open(); };
+    const watch = setInterval(check, 5_000);
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', wake);
+    window.addEventListener('online', open);
+    window.addEventListener('offline', down);
+    return () => {
+      over = true;
+      stop();
+      clearTimeout(worry);
+      clearInterval(watch);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pageshow', wake);
+      window.removeEventListener('online', open);
+      window.removeEventListener('offline', down);
+    };
   }, [code, tv]);
 
   useEffect(() => {

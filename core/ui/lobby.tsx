@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { settingValue, type GameInfo } from '../game-contract';
 import { isTeams, startProblem, teamCount, teamIndex } from '../room/room';
-import { MAX_PLAYERS, type Player, type RoomAction } from '../room/types';
+import { MAX_PLAYERS, type Look, type Player, type RoomAction } from '../room/types';
 import type { RoomView } from '../room/view';
 import { KickDialog, LeaveDialog, MoveDialog, SoundDialog, StartDialog } from './dialogs';
 import { Avatar, Icon } from './pixels';
@@ -44,8 +44,22 @@ function PlayerRow({ p, i, view, onKick }: { p: Player; i: number; view: RoomVie
       {p.id === view.gameHost && <span className="mc" role="img" aria-label="Game host"><Icon name="mic" /></span>}
       {p.id === view.hostId && <span className="crown" role="img" aria-label="Host"><Icon name="crown" /></span>}
       <span className={'st' + (p.ready ? ' ok' : '')}>{p.ready && <Icon name="check" s={1.5} />}{p.ready ? 'Ready' : 'Not ready'}</span>
-      {canKick && <button type="button" className="px kick" aria-label={'Kick ' + p.name} onClick={() => onKick(p)}><span><Icon name="close" /></span></button>}
+      {canKick && <button type="button" className="out" aria-label={'Kick ' + p.name} title={'Kick ' + p.name} onClick={() => onKick(p)}><span><Icon name="close" s={1.5} /></span></button>}
     </li>
+  );
+}
+
+// Faded friends who are not here yet.
+const GHOSTS: Look[] = [['ghost', 'violet', 'happy', 'none'], ['cat', 'violet', 'happy', 'none'], ['blob', 'violet', 'happy', 'none']];
+
+/** One slot for all the free spots. A tap copies the invite link. */
+function InviteSlot({ free, copied, onCopy }: { free: number; copied: boolean; onCopy: () => void }) {
+  return (
+    <button type="button" className="inv" onClick={onCopy}>
+      <span className="gst">{GHOSTS.slice(0, free).map((look) => <Avatar key={look[0]} look={look} />)}</span>
+      <span className="it"><strong className="pf">{copied ? 'Link copied!' : 'Invite friends'}</strong><small>{plural(free, 'free spot')}</small></span>
+      <Icon name={copied ? 'check' : 'copy'} />
+    </button>
   );
 }
 
@@ -70,7 +84,7 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
   const note = problem || (homeless ? 'You have no team yet.' : waiting ? `${waiting} not ready yet` : 'Everyone is ready!');
   const link = `${view.origin}/join/${view.code}`, bigScreen = !!settingValue(game, view.settings, 'screen');
   const victim = view.players.find((p) => p.id === kick), close = () => setDialog('');
-  const nextHost = view.players.find((p) => p !== me);
+  const nextHost = view.players.find((p) => p !== me), free = MAX_PLAYERS - view.players.length;
 
   const copy = async () => {
     await copyText(link);
@@ -120,12 +134,12 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
                   </section>
                 ))}
                 {noTeam.length > 0 && <section className="grp"><div className="gt"><span className="pf">No team yet</span></div><ul>{rows(noTeam)}</ul></section>}
-                <p className="more">{view.players.length < MAX_PLAYERS && `Waiting for ${plural(MAX_PLAYERS - view.players.length, 'more player')}...`}</p>
+                {free > 0 && <InviteSlot free={free} copied={copied} onCopy={copy} />}
               </div>
             ) : (
               <ul className="list">
                 {rows(view.players)}
-                {Array.from({ length: MAX_PLAYERS - view.players.length }, (_, i) => <li key={i} className="empty">Waiting...</li>)}
+                {free > 0 && <li className="invli"><InviteSlot free={free} copied={copied} onCopy={copy} /></li>}
               </ul>
             )}
             {teams && isHost && (
