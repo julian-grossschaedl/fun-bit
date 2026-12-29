@@ -34,6 +34,8 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
   before the time limit, and players who find their way back (`e2e/reconnect.spec.ts`).
 - **2026-12-29** Lobby: quiet kick button and one invite slot (decision 34). The board maker stays open after a reload, a lost party
   or a host change (decision 35, `e2e/editing.spec.ts`).
+- **2026-12-29** After the first real game: question type "Picker first", changing questions during a game, clocks measured properly
+  (decisions 36 to 38, `e2e/live.spec.ts`).
 
 ## Still to do
 - The Redis tests (`core/storage/redis.test.ts`) are skipped without a Redis database. Run them, and the browser tests, against one.

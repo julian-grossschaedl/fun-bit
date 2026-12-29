@@ -6,9 +6,11 @@ import { bigBrainBoard } from '../info';
 import { hslOf, type Hsl } from './color';
 
 export type Media = { k: MediaKind; u: string; n: string };
-/** One question. Exactly one of all/mc/color/pair/team/match is set, or none for a buzzer question. */
+/** One question. Exactly one of first/all/mc/color/pair/team/match is set, or none for a buzzer question. */
 export type Tile = {
   q: string; a: string; p: number;
+  /** Whoever picked the tile answers first, then the buzzers open for the others. */
+  first?: boolean;
   all?: boolean;
   mc?: boolean; opts?: string[]; ok?: number;
   color?: boolean; hex?: string; hsl?: Hsl;
@@ -30,11 +32,13 @@ export type Category = { name: string; cells: Tile[]; ex?: Tile };
 export type Board = { cols: number; rows: number; cats: Category[] };
 export type Quiz = { id: string; name: string; boards: Board[]; last?: FinalTile };
 
-export type Kind = 'buzz' | 'all' | 'mc' | 'color' | 'pair' | 'team' | 'match';
+export type Kind = 'buzz' | 'first' | 'all' | 'mc' | 'color' | 'pair' | 'team' | 'match';
 
 export const LIMITS = { boards: 5, size: 8, quizName: 24, catName: 18, topic: 24, question: 160, answer: 60, task: 120, option: 40, options: 6, hint: 90, hints: 5, points: 5000 } as const;
 
-export const kindOf = (t: Tile): Kind => (t.match ? 'match' : t.team ? 'team' : t.pair ? 'pair' : t.color ? 'color' : t.mc ? 'mc' : t.all ? 'all' : 'buzz');
+export const kindOf = (t: Tile): Kind => (t.match ? 'match' : t.team ? 'team' : t.pair ? 'pair' : t.color ? 'color' : t.mc ? 'mc' : t.all ? 'all' : t.first ? 'first' : 'buzz');
+/** Answered out loud, one side after the other, with buzzers. */
+export const isLive = (k: Kind) => k === 'buzz' || k === 'first';
 export const needsTeams = (t: Tile) => !!(t.pair || t.team || t.match);
 export const written = (t: Tile | undefined): boolean => !!t?.q.trim();
 export const hintsOf = (t: Tile) => (t.hints ?? []).filter((h) => h.trim());
@@ -91,7 +95,7 @@ export const isExampleArt = (url: string) => /^\/art\/[a-z0-9]+\.png$/.test(url)
 /** For files and this device: media sits inside the quiz as a data URL of a type we can play. */
 export const isEmbedded: MediaCheck = (kind, url) => isExampleArt(url) || TYPES[kind].some((t) => url.startsWith(`data:${t};base64,`));
 
-function cleanTile(x: unknown, row: number, media: MediaCheck): Tile {
+export function cleanTile(x: unknown, row: number, media: MediaCheck): Tile {
   const t = isObject(x) ? x : {};
   const out: Tile = { q: str(t.q, LIMITS.question), a: str(t.a, LIMITS.answer), p: int(t.p, 0, LIMITS.points, (row + 1) * 100) };
   if (t.match) out.match = true;
@@ -104,6 +108,7 @@ function cleanTile(x: unknown, row: number, media: MediaCheck): Tile {
     while (out.opts.length < 2) out.opts.push('');
     out.ok = int(t.ok, 0, out.opts.length - 1, 0);
   } else if (t.all) out.all = true;
+  else if (t.first) out.first = true;
   if (Array.isArray(t.hints)) out.hints = t.hints.slice(0, LIMITS.hints).map((h) => str(h, LIMITS.hint));
   if (t.time !== undefined) out.time = int(t.time, 0, 600, 30);
   for (const key of ['m', 'am'] as const) {
@@ -113,6 +118,13 @@ function cleanTile(x: unknown, row: number, media: MediaCheck): Tile {
     if ((k === 'pic' || k === 'snd' || k === 'vid') && typeof u === 'string' && media(k, u)) out[key] = { k, u, n: str(from.n, 80) };
   }
   return out;
+}
+
+/** The final question: only types that everyone answers at once. */
+export function cleanFinal(x: unknown, media: MediaCheck): FinalTile {
+  const { first: _f, pair: _p, w: _w, team: _t, match: _m, ...last } = cleanTile(x, 0, media);
+  if (!last.mc && !last.color) last.all = true;
+  return { ...last, p: 0, topic: str(isObject(x) ? x.topic : '', LIMITS.topic) };
 }
 
 /** Takes over only what a quiz can hold, so a broken or strange file cannot mess up the game. null = not a quiz. */
@@ -132,11 +144,22 @@ export function cleanQuiz(x: unknown, media: MediaCheck): Quiz | null {
   });
   const quiz: Quiz = { id: str(x.id, 40) || newId(), name: str(x.name, LIMITS.quizName), boards };
   if (isObject(x.last)) {
-    const { pair: _p, w: _w, team: _t, match: _m, ...last } = cleanTile(x.last, 0, media);
-    if (!last.mc && !last.color) last.all = true;
-    quiz.last = { ...last, p: 0, topic: str(x.last.topic, LIMITS.topic) };
+    quiz.last = cleanFinal(x.last, media);
   }
   return quiz;
+}
+
+/** One question of a quiz. `r` does not matter for examples, `board` and `c` not for the final question. */
+export type Where = { at: 'tile' | 'ex' | 'fin'; board: number; c: number; r: number };
+export function tileAt(q: Quiz, w: Where): Tile | undefined {
+  if (w.at === 'fin') return q.last;
+  const cat = q.boards[w.board]?.cats[w.c];
+  return w.at === 'ex' ? cat?.ex : cat?.cells[w.r];
+}
+/** The same quiz with one question replaced. */
+export function withTile(q: Quiz, w: Where, t: Tile): Quiz {
+  if (w.at === 'fin') return { ...q, last: t as FinalTile };
+  return { ...q, boards: q.boards.map((b, i) => (i !== w.board ? b : { ...b, cats: b.cats.map((cat, c) => (c !== w.c ? cat : w.at === 'ex' ? { ...cat, ex: t } : { ...cat, cells: cat.cells.map((x, r) => (r === w.r ? t : x)) })) })) };
 }
 
 /** Every question in the quiz, hidden rows and examples included, changed by `fn`. */

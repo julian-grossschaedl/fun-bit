@@ -4,9 +4,9 @@ import { applyRoom, join, newRoom } from '@/core/room/room';
 import { COUNTDOWN_MS, RuleError, type Look, type Room } from '@/core/room/types';
 import { roomContext } from '@/games/server';
 import { bigBrainBoard as game } from '../info';
-import { fit, infoOf, type Quiz, type Tile } from '../quiz-file/quiz';
+import { fit, infoOf, tileAt, type Quiz, type Tile, type Where } from '../quiz-file/quiz';
 import type { PlayView } from '../view/view';
-import type { GameAction } from './apply';
+import { editQuestion, type GameAction } from './apply';
 import { spinAt, spinMs, wordOf, type Play } from './play';
 
 const look: Look = ['cat', 'mint', 'grin', 'none'];
@@ -17,7 +17,7 @@ const KIND = { buzz: 0, all: 1, mc: 2, color: 3, pair: 4, team: 5, match: 6 } as
 const quiz: Quiz = {
   id: 'x', name: 'Test', last: { topic: 'Sharks', ...tile(0, { all: true, q: 'FINALTEXT?', a: 'FINALSECRET' }) },
   boards: [fit({ cols: 7, rows: 2, cats: [
-    { name: 'Buzz', cells: [tile(100, { hints: ['HINTONE', 'HINTTWO'] }), tile(200)], ex: tile(0, { q: 'EXTEXT?' }) },
+    { name: 'Buzz', cells: [tile(100, { hints: ['HINTONE', 'HINTTWO'] }), tile(200, { first: true })], ex: tile(0, { q: 'EXTEXT?' }) },
     { name: 'All', cells: [tile(100, { all: true }), tile(200, { all: true })] },
     { name: 'Choice', cells: [tile(100, { mc: true, opts: ['No', 'Yes', 'Hm'], ok: 1 }), tile(200, { mc: true, opts: ['Yes', 'No'], ok: 0 })] },
     { name: 'Color', cells: [tile(100, { color: true, hex: '#FF0000' }), tile(200, { color: true, hex: '#00FF00' })] },
@@ -90,13 +90,28 @@ describe('buzzer', () => {
   it('with "No limit" lets wrong guessers try again', () => {
     expect(solo({ spam: 'free' }).open(KIND.buzz).show().buzz('A').mark('b0', 'w').buzz('A').play.q!.buzz).toHaveLength(2);
   });
-  it('tile picker: only the picker answers until the buzzers are opened', () => {
+  it('always has to be buzzed, also by whoever picked the tile', () => {
     const g = solo({ answer: 'picker' }).spin().do('A', { type: 'pick', c: 0, r: 0, n: 0 }).open(0).show();
-    expect(g.play.q!.buzz[0]).toMatchObject({ id: 'A', auto: true });
-    g.mark('b0', 'w');
+    expect(g.play.q!.buzz).toEqual([]);
+    expect(g.view('B').q!.canBuzz).toEqual(['A', 'B', 'C']);
+  });
+  it('picker first: shown at once, and after a wrong answer everyone else may buzz with the full time', () => {
+    const g = solo().spin().do('A', { type: 'pick', c: 0, r: 1, n: 0 }).open(0, 1);
+    for (const id of ['A', 'B', 'tv']) expect(g.view(id).q).toMatchObject({ asked: true, text: 'QTEXT200?' });
+    expect(g.play.q).toMatchObject({ until: g.now + 30_000, buzz: [{ id: 'A', auto: true }] });
     expect(g.ignored('B', { type: 'buzz', n: g.n })).toBe(true);
-    g.do('H', { type: 'reopen', n: g.n, buzz: 1 }).buzz('B').mark('b1', 'r');
-    expect(g.scores).toEqual({ A: -50, B: 100, C: 0 });
+    g.now += 40_000;
+    g.do('H', { type: 'time', n: g.n }).mark('b0', 'w');
+    expect(g.play.q).toMatchObject({ over: false, until: g.now + 30_000 });
+    expect(g.view('H').q!.canBuzz).toEqual(['B', 'C']);
+    expect(g.ignored('A', { type: 'buzz', n: g.n })).toBe(true);
+    g.buzz('B').mark('b1', 'r');
+    expect(g.scores).toEqual({ A: -100, B: 200, C: 0 });
+  });
+  it('picker first: opening the buzzers without a mark costs nothing, and a right answer ends it', () => {
+    const g = solo().spin().open(0, 1).do('H', { type: 'reopen', n: 1, buzz: 1 });
+    expect(g.view('H').q!.canBuzz).toEqual(['A', 'B', 'C']);
+    expect(solo().spin().open(0, 1).mark('b0', 'r').scores).toEqual({ A: 200, B: 0, C: 0 });
   });
   it('a double tap on "Reopen" removes only one buzz', () => {
     const g = solo().open(KIND.buzz).show().buzz('A').do('H', { type: 'reopen', n: 1, buzz: 1 });
@@ -296,6 +311,58 @@ describe('points', () => {
   });
 });
 
+describe('changing questions during the game', () => {
+  const edit = (g: Game, w: Partial<Where>, change: Partial<Tile>, who = 'H') => {
+    const where: Where = { at: 'tile', board: 0, c: 0, r: 0, ...w };
+    const res = editQuestion(g.room, g.quiz, where, { ...tileAt(g.quiz, where), ...change }, who, g.now, () => false);
+    g.quiz = res.quiz;
+    g.room = { ...g.room, version: g.room.version + 1, play: res.play };
+    return g;
+  };
+  it('changes a question before, during and after it is played', () => {
+    const g = edit(solo(), {}, { q: 'NEW?', a: 'NEWANSWER' }).open(0).show();
+    expect(g.view('A').q).toMatchObject({ text: 'NEW?', answer: null });
+    edit(g, {}, { q: 'NEWER?' });
+    expect(g.view('A').q!.text).toBe('NEWER?');
+    expect(g.view('H').q!.answerMedia).not.toBeNull(); // the old picture stays
+    expect(quiz.boards[0]!.cats[0]!.cells[0]!.q).toBe('QTEXT100?');
+  });
+  it('only the game host can do it, and only the game host gets the questions', () => {
+    const g = solo();
+    expect(() => edit(g, {}, { q: 'X' }, 'A')).toThrow('Only the game host');
+    expect(g.view('H').edit!.cols[0]!.tiles[0]!.a).toBe('SECRET100');
+    for (const id of ['A', 'tv']) expect(g.view(id).edit).toBeNull();
+  });
+  it('says no to an empty question, another type while open, team types in solo and other boards', () => {
+    const g = solo().open(0);
+    expect(() => edit(g, {}, { q: ' ' })).toThrow('Write a question');
+    expect(() => edit(g, {}, { all: true })).toThrow('type cannot change');
+    expect(() => edit(g, { c: 1 }, { all: false, team: true })).toThrow('only works in teams');
+    expect(() => edit(g, { board: 1 }, { q: 'X' })).toThrow('not on the board');
+    edit(g, { c: 1 }, { all: false, mc: true, opts: ['a', 'b'], ok: 0 });
+    expect(g.play.q!.n).toBe(1);
+  });
+  it('corrects points that were already given', () => {
+    const g = solo().open(KIND.mc).show().answer('A', 'A').answer('B', 'B').reveal();
+    expect(g.scores).toEqual({ A: -50, B: 100, C: 0 });
+    edit(g, { c: 2 }, { ok: 0 });
+    expect(g.scores).toEqual({ A: 100, B: -50, C: 0 });
+    edit(g, { c: 2 }, { p: 300 });
+    expect(g.scores).toEqual({ A: 300, B: -150, C: 0 });
+  });
+  it('asks again when the choices moved, and starts the clock again for a new time limit', () => {
+    const g = solo().open(KIND.mc).show().answer('A', 'B');
+    g.now += 10_000;
+    edit(g, { c: 2 }, { opts: ['Yes', 'Hm'], ok: 0, time: 60 });
+    expect(g.play.q).toMatchObject({ answers: {}, until: g.now + 60_000 });
+  });
+  it('never shows a hint that was still hidden', () => {
+    const g = solo().open(0).show().do('H', { type: 'hint', n: 1, i: 0 });
+    edit(g, {}, { hints: ['HINTTWO'] });
+    expect(g.view('A').q!.hints).toEqual([]);
+  });
+});
+
 describe('final question', () => {
   const final = (s: Settings = {}) => solo(s).do('H', { type: 'fix', side: 'A', to: 800, id: '' }).do('H', { type: 'next', board: 0 }).do('H', { type: 'next', board: 1 });
   it('bets are limited, secret, and always lost when wrong', () => {
@@ -377,7 +444,7 @@ it('secrets never leak, and random actions never break the game', () => {
   const rng = () => ((seed = (seed * 48271) % 2147483647) / 2147483647), pick = <T,>(l: T[]) => l[Math.floor(rng() * l.length)]!;
   const opened = new Set<string>();
   for (const mode of ['solo', 'teams']) for (let round = 0; round < 25; round++) {
-    const ids = ['A', 'B', 'C', 'D', 'E'], g = new Game(ids, mode === 'solo' ? soloQuiz : quiz, { mode, bonus: '4', below: rng() < 0.5, answer: pick(['first', 'picker']) }, rng);
+    const ids = ['A', 'B', 'C', 'D', 'E'], g = new Game(ids, mode === 'solo' ? soloQuiz : quiz, { mode, bonus: '4', below: rng() < 0.5 }, rng);
     for (let i = 0; i < 250; i++) {
       const p = g.play, q = p.q, n = rng() < 0.9 ? (q?.n ?? p.n) : p.n - 1, side = pick(g.view('H').sides).id, buzz = q?.buzz.length ?? 0, text = `ANS${i}X`;
       const c = pick([0, 1, 2, 3, 4, 5, 6]), r = pick([0, 1]), open: GameAction = { type: 'open', at: pick(['tile', 'tile', 'ex']), c, r, n };

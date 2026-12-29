@@ -34,6 +34,7 @@ export class MemoryStore implements RoomStore {
   private forget(room: Room) {
     this.rooms.delete(room.code);
     this.contents.delete(room.contentRef);
+    this.contents.delete(room.contentOld ?? '');
     this.presence.delete(room.code);
   }
 

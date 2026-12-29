@@ -62,3 +62,22 @@ body { margin: 0; background: #3F8DFB; }
 .it { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .it strong { font-size: 25px; font-weight: 400; }
 .it small { font-size: 14px; }
+
+/* Changing questions during a game (decision 37). */
+.edl { display: flex; flex-direction: column; gap: 16px; }
+.edl h3 { font-size: 28px; font-weight: 400; margin-bottom: 6px; }
+.edl ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.party .edr { --u: 3px; --b: 3px; --face: #fff; width: 100%; min-height: 50px; padding: 8px 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.edr:hover { --face: #F3EBFF; }
+.edr.done { --face: #E9E2F3; }
+.edr strong { flex: none; min-width: 58px; font-size: 26px; font-weight: 400; }
+.edr svg { flex: none; }
+.edq { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.edn { flex: none; font-size: 14px; color: #4B3E66; }
+.party .edr:focus-visible { outline-color: #2A1248; outline-offset: -4px; }
+/* One more button in the game host's header: smaller on phones, and a second line when it still does not fit. */
+@container (max-width: 860px) {
+  .ph2 .ma { flex-wrap: wrap; }
+  .party .ph2 .ma .btn { font-size: 20px; padding-left: 4px !important; padding-right: 4px !important; }
+  .party .ph2 .ma .fixb { flex: 0 0 42px; width: 42px; }
+}

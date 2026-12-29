@@ -3,11 +3,12 @@ import { mediaProblem, type MediaKind } from '@/core/media/limits';
 import { saveMedia, sweepMedia, uploadTicket } from '@/core/media/store';
 import { answer, device, guardSpeed, notFound, playerIdOf, readJson } from '@/core/realtime/server';
 import { parseCode } from '@/core/room/input';
+import { gameHostId } from '@/core/room/room';
 import { RuleError } from '@/core/room/types';
 import { getStore } from '@/core/storage/store';
 
 /**
- * The lobby host uploads one picture, sound or video, in two steps:
+ * The lobby host, or the game host during a game, uploads one picture, sound or video, in two steps:
  * `?kind=pic&ticket` with `{ type, bytes }` asks where to put it. The answer is a link to Vercel Blob, or `{}`:
  * then the file itself comes here as the body of a second request, without `ticket`.
  */
@@ -15,7 +16,7 @@ export const POST = (req: NextRequest, { params }: { params: Promise<{ code: str
   const code = parseCode((await params).code), room = code && (await getStore().get(code));
   if (!room) return notFound();
   const id = playerIdOf(device(req).secret, room.code);
-  if (room.hostId !== id) throw new RuleError('Only the host can do that.');
+  if (room.hostId !== id && !(room.play && gameHostId(room) === id)) throw new RuleError('Only the host can do that.');
   const kind = req.nextUrl.searchParams.get('kind') as MediaKind | null;
   if (kind !== 'pic' && kind !== 'snd' && kind !== 'vid') throw new RuleError('That did not work.');
   if (req.nextUrl.searchParams.has('ticket')) {

@@ -1,8 +1,12 @@
 // Loads a room together with its quiz, and changes it safely. Server only.
+import { randomBytes } from 'node:crypto';
 import { rng } from '@/core/realtime/server';
 import { RuleError, type Room, type RoomContext } from '@/core/room/types';
+import { changeContent } from '@/core/room/room';
 import { getStore } from '@/core/storage/store';
-import { roomContext, stockQuiz } from './server';
+import { infoOf, type Quiz, type Where } from './big-brain-board/quiz-file/quiz';
+import { editQuestion } from './big-brain-board/rules/apply';
+import { mediaOk, roomContext, stockQuiz } from './server';
 
 /** Without a sign of life for this long, someone else may take over. */
 export const AWAY_MS = 45_000;
@@ -41,6 +45,27 @@ export async function changeRoom(code: string, fn: (room: Room, ctx: RoomContext
     try {
       return await getStore().update(code, (room) => { if (room.contentRef !== seen.contentRef) throw CHANGED; return fn(room, ctx); });
     } catch (e) {
+      if (e !== CHANGED) throw e;
+    }
+  }
+  throw new RuleError('That did not work. Try again.');
+}
+
+/** The game host changes one question of the running game. The quiz is saved as a new version, then the room switches to it. */
+export async function changeQuestion(code: string, playerId: string, where: Where, tile: unknown): Promise<Room | null | undefined> {
+  const store = getStore();
+  for (let i = 0; i < 5; i++) {
+    const seen = await store.get(code);
+    if (!seen) return undefined;
+    const quiz = (await contentOf(seen.contentRef)) as Quiz, edit = (room: Room) => editQuestion(room, quiz, where, tile, playerId, Date.now(), mediaOk);
+    const next = edit(seen).quiz, ref = randomBytes(12).toString('hex');
+    await store.putContent(ref, next);
+    try {
+      const room = await store.update(code, (r) => { if (r.contentRef !== seen.contentRef) throw CHANGED; return changeContent(r, infoOf(next), ref, edit(r).play, Date.now()); });
+      await store.dropContent(room ? seen.contentOld || '-' : ref);
+      return room;
+    } catch (e) {
+      await store.dropContent(ref);
       if (e !== CHANGED) throw e;
     }
   }

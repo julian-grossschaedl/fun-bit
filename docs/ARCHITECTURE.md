@@ -82,6 +82,10 @@ The three examples are normal content: they are in the browser bundle and get co
 - `components/play/`: `game.tsx` (player screen, TV, sounds, space bar), `question.tsx`, `more.tsx` (bet, winner, fix points), `texts.ts` (all sentences).
 - The events stream also carries `fx` (a reaction, not saved) and `away` (hosts without a connection).
 
+- Changing a question (`POST /api/rooms/CODE/question`, `changeQuestion` in `games/session.ts`, rules in `editQuestion`): saved as a new
+  version of the quiz, then the room switches to it. The version before stays in `contentOld` for a moment, because someone may be reading it.
+- Server time on a device: `core/realtime/clock.ts`, fed by `/api/time` and the answers to `/here`.
+
 ### Race rules for new buttons
 1. Put what the player saw into the action and compare it on the server. Outdated means: return the same object, change nothing.
 2. Send the result you want (`k: 'r'`), not "toggle".

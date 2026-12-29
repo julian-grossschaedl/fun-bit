@@ -2,7 +2,7 @@
 import type { ContentInfo } from '@/core/game-contract';
 import { isStoredMedia } from '@/core/media/store';
 import type { GameRules, RoomContext } from '@/core/room/types';
-import { cleanQuiz, infoOf, isExampleArt, type Quiz } from './big-brain-board/quiz-file/quiz';
+import { cleanQuiz, infoOf, isExampleArt, type MediaCheck, type Quiz } from './big-brain-board/quiz-file/quiz';
 import samples from './big-brain-board/quiz-file/samples.json';
 import { afterMembers, applyGame, newPlay } from './big-brain-board/rules/apply';
 import { viewGame } from './big-brain-board/view/view';
@@ -12,8 +12,9 @@ import { findGame } from './registry';
 export const stockQuiz = cleanQuiz(samples[0], (_, url) => isExampleArt(url)) as Quiz;
 export const stockInfo: ContentInfo = infoOf(stockQuiz);
 
+export const mediaOk: MediaCheck = (kind, url) => isExampleArt(url) || isStoredMedia(kind, url);
 /** Checks a quiz from a browser. Its media must already be uploaded. null = not a quiz. */
-export const checkQuiz = (x: unknown): Quiz | null => cleanQuiz(x, (kind, url) => isExampleArt(url) || isStoredMedia(kind, url));
+export const checkQuiz = (x: unknown): Quiz | null => cleanQuiz(x, mediaOk);
 
 const RULES: Record<string, GameRules> = {
   quiz: {

@@ -12,7 +12,7 @@ import { ColorPicker } from '../color-picker';
 import { Avatars, BonusBanner, canReact, hostName, labelOf, nameOf, num, playerOf, Reactions, setting, sideName, sideOf, type G } from './shared';
 import { facts, kindText, markText, rowText, sayText, type Facts } from './texts';
 
-const KIND_ICON: Record<QuestionView['kind'], IconName> = { buzz: 'buzz', all: 'pencil', mc: 'list', color: 'drop', pair: 'people', team: 'bubble', match: 'match' };
+const KIND_ICON: Record<QuestionView['kind'], IconName> = { buzz: 'buzz', first: 'mic', all: 'pencil', mc: 'list', color: 'drop', pair: 'people', team: 'bubble', match: 'match' };
 const LETTERS = 'ABCDEF';
 
 type Row = { side: SideView; key: string; order: string; who: string; current: boolean };
@@ -90,8 +90,8 @@ export function Waiting({ g, q, f }: { g: G; q: QuestionView; f: Facts }) {
   const boss = hostName(g);
   return (
     <>
-      <p className="asking pf">{f.live ? (f.auto && f.cur?.id === g.play.my && g.play.my ? 'Your question!' : 'Listen up!') : 'Get ready!'}</p>
-      <p className="shout">{f.live ? `${boss} is reading the question.${f.auto ? '' : ' Buzz as soon as you know it!'}` : `${boss} is about to show the question.`}</p>
+      <p className="asking pf">{f.live ? 'Listen up!' : 'Get ready!'}</p>
+      <p className="shout">{f.live ? `${boss} is reading the question. Buzz as soon as you know it!` : `${boss} is about to show the question.`}</p>
     </>
   );
 }
@@ -273,7 +273,7 @@ export const stepAction = (q: QuestionView, step: 'show' | 'hint' | 'reveal'): G
 
 const Key = () => <span className="kb">Space</span>;
 
-export function Question({ g, q }: { g: G; q: QuestionView }) {
+export function Question({ g, q, onEdit }: { g: G; q: QuestionView; onEdit: () => void }) {
   const f = facts(g, q), host = g.play.isGameHost, { my } = g.play, rows = rowsOf(g, q, f), step = hostStep(g, q, f), draft = useRef<GameAction | null>(null);
   const unmarked = rows.some((r) => !q.marks[r.key]), say = sayText(g, q, f, unmarked), writing = f.iWrite && !f.given && q.kind === 'pair';
 
@@ -288,7 +288,7 @@ export function Question({ g, q }: { g: G; q: QuestionView }) {
 
   const seeText = q.text !== null && (host || q.asked) && (!g.phone || f.iWrite);
   const hints = host ? q.hints : q.hints.slice(0, q.tips), showHints = (q.asked || f.live) && !g.phone && hints.length > 0;
-  const buzzed = q.buzz.length > q.from, picker = f.first?.auto && !q.from, reopen = host && !q.shown && (f.live ? buzzed || f.over || picker : f.over);
+  const buzzed = q.buzz.length > q.from, reopen = host && !q.shown && (f.live ? buzzed || f.over : f.over);
 
   return (
     <Dialog label="Question" className="qover" panel="dlg ask">
@@ -318,18 +318,19 @@ export function Question({ g, q }: { g: G; q: QuestionView }) {
         {!host && !q.asked && <Waiting g={g} q={q} f={f} />}
         {q.kind !== 'color' && <RightAnswer q={q} />}
         <AnswerMedia g={g} q={q} />
-        {host && !q.asked && <div className="px warn"><span>{f.live ? `Read it out loud! ${f.auto ? 'Players' : 'Players can buzz already, but they'} only see the question when you show it.${q.limit ? ' That also starts the clock.' : ''}` : 'Players only see "Get ready!" until you show the question.'}</span></div>}
+        {host && !q.asked && <div className="px warn"><span>{f.live ? `Read it out loud! Players can buzz already, but they only see the question when you show it.${q.limit ? ' That also starts the clock.' : ''}` : 'Players only see "Get ready!" until you show the question.'}</span></div>}
         {say && <p className={'say2 pf' + (f.cur ? ' hot' : '')} role="status">{say}</p>}
         {!host && <PlayerControls key={q.n} g={g} q={q} f={f} draft={draft} />}
         {q.shown && <Steal g={g} q={q} f={f} />}
         <Judge g={g} q={q} f={f} rows={rows} />
         {host && !q.shown && !f.over && q.limit > 0 && <button type="button" className="px btn small plain reo" onClick={() => void g.act({ type: 'notime', n: q.n })}><span><Icon name="clock" /></span><span>Remove time limit</span></button>}
         {host && !q.shown && q.noTime && <p className="notime">No time limit for this question.</p>}
-        {reopen && <button type="button" className="px btn small yellow reo" onClick={() => void g.act({ type: 'reopen', n: q.n, buzz: q.buzz.length })}><span><Icon name="undo" /></span><span>{f.group ? 'Give more time' : picker ? 'Open buzzers for everyone' : 'Reopen buzzers for everyone'}</span></button>}
+        {reopen && <button type="button" className="px btn small yellow reo" onClick={() => void g.act({ type: 'reopen', n: q.n, buzz: q.buzz.length })}><span><Icon name="undo" /></span><span>{f.group ? 'Give more time' : f.auto ? 'Open buzzers for everyone' : 'Reopen buzzers for everyone'}</span></button>}
         {q.shown && canReact(g) && <Reactions g={g} sound />}
       </div>
       {host && (
         <div className="df">
+          <button type="button" className="px btn plain qed" aria-label="Edit this question" onClick={onEdit}><span><Icon name="pencil" /></span><span>Edit</span></button>
           {q.at !== 'ex' && <button type="button" className="px btn plain" onClick={() => g.step({ type: 'put', n: q.n })}><span>{q.at === 'fin' ? 'Back to bets' : 'Put it back'}</span></button>}
           {q.at === 'ex' && !q.shown && <button type="button" className="px btn plain" onClick={() => g.step({ type: 'close', n: q.n })}><span>Close example</span></button>}
           {!q.asked && <button type="button" className="px btn" onClick={() => g.step(stepAction(q, 'show'))}><span><Icon name="eye" /></span><span>Show question</span>{step === 'show' && <Key />}</button>}

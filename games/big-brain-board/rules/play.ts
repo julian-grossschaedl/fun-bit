@@ -3,7 +3,7 @@ import { settingValue } from '@/core/game-contract';
 import { gameHostId, isTeams, teamCount, teamIndex } from '@/core/room/room';
 import type { Room } from '@/core/room/types';
 import { bigBrainBoard } from '../info';
-import { kindOf, needsTeams, written, type Board, type Quiz, type Tile } from '../quiz-file/quiz';
+import { isLive, kindOf, needsTeams, written, type Board, type Quiz, type Tile } from '../quiz-file/quiz';
 
 export type Bonus = 'x2' | 'steal' | 'safe';
 /** What one question did to one side: points, right, wrong, first buzz, color wins, stolen points. */
@@ -99,8 +99,7 @@ export function current(q: Question): Buzz | null {
 
 /** Sides that may buzz, apart from someone answering right now. */
 export function canBuzz(room: Room, q: Question, t: Tile, sides: Side[]): string[] {
-  if (kindOf(t) !== 'buzz' || q.shown || q.over) return [];
-  if (q.buzz[0]?.auto && !q.from) return [];
+  if (!isLive(kindOf(t)) || q.shown || q.over || current(q)?.auto) return [];
   if (get(room, 'spam') === 'free') return sides.map((s) => s.id);
   const since = q.buzz.slice(q.from);
   return sides.filter((s) => !since.some((b) => b.id === s.id)).map((s) => s.id);

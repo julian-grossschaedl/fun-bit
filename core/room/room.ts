@@ -39,8 +39,12 @@ export function join(room: Room, who: Profile, now: number, ctx?: RoomContext): 
 export function setContent(room: Room, content: ContentInfo, ref: string, playerId: string, now: number): Room {
   if (room.hostId !== playerId) throw new RuleError('Only the host can do that.');
   if (room.startAt !== null) throw new RuleError('The game is starting.');
-  return touch({ ...room, content, contentRef: ref }, now);
+  return touch({ ...room, content, contentRef: ref, contentOld: '' }, now);
 }
+
+/** A question was changed during the game. The rules of the game have checked it already. */
+export const changeContent = (room: Room, content: ContentInfo, ref: string, play: unknown, now: number): Room =>
+  touch({ ...room, content, contentRef: ref, contentOld: room.contentRef, play }, now);
 
 /** The game host chosen in the settings, or the lobby host. */
 export function gameHostId(room: Pick<Room, 'players' | 'settings' | 'hostId'>): string {

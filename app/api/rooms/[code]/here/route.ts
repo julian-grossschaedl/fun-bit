@@ -10,5 +10,5 @@ export const POST = (req: NextRequest, { params }: { params: Promise<{ code: str
   const id = playerIdOf(device(req).secret, room.code);
   await guardSpeed(`here:${id}`, 60, 60_000);
   if (room.players.some((p) => p.id === id)) await store.seen(room.code, id, Date.now());
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ now: Date.now() });
 });

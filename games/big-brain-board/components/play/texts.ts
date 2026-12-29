@@ -1,12 +1,14 @@
 // What the game says at each moment. Same sentences as the prototype.
+import { isLive } from '../../quiz-file/quiz';
 import type { QuestionView, SideView } from '../../view/view';
 import { matchPercent } from '../../quiz-file/color';
 import { both, hostName, nameOf, setting, sideName, type G } from './shared';
 
 /** Facts about the open question that many parts need. */
 export function facts(g: G, q: QuestionView) {
-  const { my } = g.play, me = g.view.me, last = q.buzz.at(-1), cur = last && !q.marks['b' + last.n] ? last : null, live = q.kind === 'buzz';
-  const ms = q.until !== null ? Math.max(0, q.until - g.now) : q.left, over = q.asked && !q.shown && (q.over || (q.until !== null && g.now >= q.until));
+  const { my } = g.play, me = g.view.me, last = q.buzz.at(-1), cur = last && !q.marks['b' + last.n] ? last : null, live = isLive(q.kind);
+  const ms = q.until !== null ? Math.max(0, q.until - g.now) : q.left, over = q.asked && !q.shown && q.over;
+  // Only the server says when the time is over. A phone with a wrong clock must never lock its own buttons.
   const mySide = g.play.sides.find((s) => s.id === my), writer = my ? q.writers[my] ?? '' : '', duo = my ? q.duo[my] ?? [] : [];
   return {
     cur, live, group: !live, over, seconds: ms === null ? null : Math.ceil(ms / 1000), ms,
@@ -52,9 +54,9 @@ export function sayText(g: G, q: QuestionView, f: Facts, unmarked: boolean): str
   if (f.auto) return (mine ? (g.teams ? 'Your team has' : 'You have') + ' to answer this one. Say it out loud!' : curName(g, f) + (g.teams ? ' have' : ' has') + ' to answer this one.') + (f.over ? " Time's up!" : '');
   if (f.cur) return mine ? (firstBuzz ? 'You buzzed first! Say your answer out loud.' : 'Your turn! Say your answer out loud.') : curName(g, f) + (firstBuzz ? ' buzzed first!' : ' buzzed next!');
   if (q.from > 0 && q.buzz.length === q.from && f.anyMay) return f.may ? 'Buzzers are open again. Go for it!' : 'Buzzers are open again for everyone.';
-  if (!f.anyMay) return f.first?.auto && !q.from ? (host ? 'Wrong! Want to give the others a chance?' : 'Wrong!') : 'Nobody is left to buzz.';
+  if (!f.anyMay) return 'Nobody is left to buzz.';
   if (host) return q.buzz.length ? (setting(g.view, 'spam') === 'free' ? 'Wrong! Buzzers are open again.' : 'Wrong! Buzzers are open again for everyone else.') : 'Buzzers are open.';
-  if (!f.may) return 'You already buzzed. The others can try now.';
+  if (!f.may) return f.first?.auto && f.first.id === my && q.buzz.length === 1 ? 'Wrong! The others can buzz now.' : 'You already buzzed. The others can try now.';
   return q.buzz.length ? 'Wrong! Buzzers are open again.' : 'Buzz first, then say your answer out loud.';
 }
 
@@ -76,7 +78,8 @@ export function kindText(g: G, q: QuestionView, f: Facts): string {
     case 'color': return 'Color';
     case 'mc': return 'Multiple choice';
     case 'all': return 'Everyone types';
-    case 'buzz': return f.first?.auto && !q.from ? sideName(g, f.first.id) + (g.teams ? ' answer' : ' answers') : 'Buzzer';
+    case 'buzz': return 'Buzzer';
+    case 'first': return f.auto ? sideName(g, f.cur!.id) + (g.teams ? ' answer' : ' answers') : 'Buzzer';
   }
 }
 

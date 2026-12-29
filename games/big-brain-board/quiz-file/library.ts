@@ -46,6 +46,14 @@ export async function writeQuiz(quiz: Quiz): Promise<void> {
 }
 export const removeQuiz = (id: string) => run('quizzes', 'readwrite', (s) => s.delete(id));
 
+/** Changes a quiz on this device, if it is here: the saved one, and the one that is open. */
+export async function patchQuiz(id: string, fn: (q: Quiz) => Quiz): Promise<void> {
+  const work = await readWork(), row: Row | undefined = await run('quizzes', 'readonly', (s) => s.get(id));
+  if (row) await run('quizzes', 'readwrite', (s) => s.put({ ...row, quiz: fn(row.quiz) } satisfies Row));
+  if (work?.quiz.id === id) await writeWork({ ...work, quiz: fn(work.quiz) });
+  else if (!work && row) await writeWork({ quiz: fn(row.quiz), dirty: false });
+}
+
 /** The quiz that is open right now, unsaved changes included, so a reload loses nothing. */
 export const readWork = (): Promise<Work | undefined> => run('meta', 'readonly', (s) => s.get('work'));
 export const writeWork = (work: Work) => run('meta', 'readwrite', (s) => s.put(work, 'work'));

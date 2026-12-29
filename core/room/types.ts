@@ -25,6 +25,8 @@ export type Room = {
   content: ContentInfo;
   /** Where the store keeps the full quiz. Empty = the example every new room starts with. */
   contentRef: string;
+  /** The version before the last change in a running game. Kept a little, because someone may be reading it right now. */
+  contentOld?: string;
   /** Player id -> team index. */
   teamOf: Record<string, number>;
   /** Timestamp at which the countdown ends and the game screen opens. null = in the lobby. */

@@ -2,13 +2,13 @@
 // Follows the secrets table in docs/handoff/SPEC.md. Everything is listed one by one, nothing is copied as a whole.
 import { gameHostId } from '@/core/room/room';
 import type { Room } from '@/core/room/types';
-import { hintsOf, kindOf, type Kind, type Media, type Quiz } from '../quiz-file/quiz';
+import { hintsOf, isLive, kindOf, type FinalTile, type Kind, type Media, type Quiz, type Tile } from '../quiz-file/quiz';
 import { awards } from '../rules/apply';
 import { bonusOf, canBuzz, cost, finalOn, keyOf, limitOf, maxBet, sidesOf, tileOf, usable, worth, type Bonus, type Mark, type Play } from '../rules/play';
 
 export type SideView = { id: string; name: string; team: number | null; members: string[]; score: number };
 export type QuestionView = {
-  n: number; at: 'tile' | 'ex' | 'fin'; kind: Kind; cat: string;
+  n: number; at: 'tile' | 'ex' | 'fin'; c: number; r: number; kind: Kind; cat: string;
   /** Points of the tile, doubled by a bonus. For a player in the final: their own bet. */
   points: number;
   bonus: Bonus | ''; asked: boolean; shown: boolean;
@@ -43,6 +43,8 @@ export type PlayView = {
   awards: { side: string; title: string; note: string }[];
   /** Used tiles of this board, for "Bring this question back". Only for the game host. */
   used: Record<string, { text: string; points: Record<string, number> }> | null;
+  /** The questions of this board, to change them during the game. Only for the game host. */
+  edit: { cols: { ex: Tile | null; tiles: Tile[] }[]; last: FinalTile | null } | null;
 };
 
 const only = <T,>(from: Record<string, T>, keep: (key: string) => boolean) => Object.fromEntries(Object.entries(from).filter(([k]) => keep(k)));
@@ -72,6 +74,7 @@ export function viewGame(room: Room, quiz: Quiz, viewer: { id: string } | 'tv'):
       mine: my ? p.bets[my] ?? null : null, max: my ? maxBet(room, p, quiz, my) : 0,
     } : null,
     awards: p.phase === 'done' ? awards(p, sides) : [],
+    edit: host && p.phase !== 'done' ? { cols: board.cats.slice(0, board.cols).map((cat) => ({ ex: cat.ex ?? null, tiles: cat.cells.slice(0, board.rows) })), last: quiz.last ?? null } : null,
     used: !host ? null : Object.fromEntries(Object.keys(p.used).filter((k) => k.startsWith(p.board + '-')).map((k) => {
       const [, c, r] = k.split('-').map(Number);
       return [k, { text: board.cats[c!]!.cells[r!]!.q, points: Object.fromEntries(Object.entries(p.log[k] ?? {}).filter(([, x]) => x.d).map(([id, x]) => [id, x.d])) }];
@@ -84,7 +87,7 @@ function viewQuestion(room: Room, quiz: Quiz, p: Play, me: string, host: boolean
   const iWrite = !!my && kind === 'pair' && q.writers[my] === me, hints = hintsOf(t);
   const mine = (id: string) => id === my;
   return {
-    n: q.n, at: q.at, kind, cat: q.at === 'fin' ? (quiz.last!.topic.trim() || 'Final question') : quiz.boards[p.board]!.cats[q.c]!.name || `Category ${q.c + 1}`,
+    n: q.n, at: q.at, c: q.c, r: q.r, kind, cat: q.at === 'fin' ? (quiz.last!.topic.trim() || 'Final question') : quiz.boards[p.board]!.cats[q.c]!.name || `Category ${q.c + 1}`,
     points: q.at === 'fin' && !my ? 0 : worth(p, my, t),
     bonus: bonusOf(p), asked: q.asked, shown: q.shown,
     text: seen ? t.q : null, media: seen && t.m ? { k: t.m.k, u: t.m.u, n: '' } : null,
@@ -93,7 +96,7 @@ function viewQuestion(room: Room, quiz: Quiz, p: Play, me: string, host: boolean
     task: kind === 'pair' && (host || (iWrite && q.asked)) ? t.w || t.q : null,
     answer: all && kind !== 'mc' && kind !== 'color' && kind !== 'match' ? t.a : null,
     right: all && kind === 'mc' ? t.ok ?? 0 : null, hex: all && kind === 'color' ? t.hex ?? null : null,
-    hints: host ? hints : q.asked || kind === 'buzz' ? hints.slice(0, q.tips) : [], tips: q.tips,
+    hints: host ? hints : q.asked || isLive(kind) ? hints.slice(0, q.tips) : [], tips: q.tips,
     limit: limitOf(room, q, t), left: q.left, until: q.until, over: q.over, noTime: q.noTime,
     buzz: q.buzz.map((b) => ({ id: b.id, who: b.who, n: b.n, auto: !!b.auto })), from: q.from, canBuzz: canBuzz(room, q, t, sides),
     marks: Object.fromEntries(Object.entries(q.marks).filter(([k]) => all || q.at !== 'fin' || mine(k)).map(([k, m]) => [k, { k: m.k, d: m.d, side: m.side, color: !!m.color }])),

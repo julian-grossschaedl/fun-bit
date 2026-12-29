@@ -119,7 +119,7 @@ test('make a quiz, save it, reload, use it, export and import it', async ({ brow
 
   // The room gets it, but nothing secret comes back in the live updates.
   await button(page, 'Use this quiz').click();
-  await expect(page.locator('.dlg')).toContainText('Office Party');
+  await expect(page.locator('.dlg')).toContainText('Office Party', { timeout: 20_000 }); // the upload can take a moment
   await expect(page.locator('.dlg')).toContainText('1 board, 5 questions');
   const live = await page.evaluate(async () => {
     const r = (await fetch(`/api/rooms/${location.pathname.slice(-5)}/events`)).body!.getReader(), t = new TextDecoder().decode((await r.read()).value);

@@ -19,11 +19,11 @@ export const POST = (req: NextRequest, { params }: { params: Promise<{ code: str
   if (!quiz) throw new RuleError('That is not a quiz.');
 
   const ref = randomBytes(12).toString('hex');
-  let before = '';
+  let before: string[] = [];
   await store.putContent(ref, quiz);
   try {
     const next = await store.update(room.code, (r) => {
-      before = r.contentRef;
+      before = [r.contentRef, r.contentOld ?? ''];
       return setContent(r, infoOf(quiz), ref, id, Date.now());
     });
     if (!next) { await store.dropContent(ref); return notFound(); }
@@ -31,6 +31,6 @@ export const POST = (req: NextRequest, { params }: { params: Promise<{ code: str
     await store.dropContent(ref);
     throw e;
   }
-  if (before) await store.dropContent(before);
+  for (const old of before) if (old) await store.dropContent(old);
   return NextResponse.json({ ok: true });
 });

@@ -1,6 +1,7 @@
 'use client';
 // The browser side: send actions with POST, receive my own view through Server-Sent Events.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { better, measure, type Clock } from './clock';
 import type { MediaKind } from '../media/limits';
 import type { Look, RoomAction } from '../room/types';
 import type { RoomView } from '../room/view';
@@ -38,6 +39,9 @@ export async function uploadMedia(code: string, kind: MediaKind, file: Blob): Pr
   return res?.ok ? { ok: true, data: { url } } : { ok: false, missing: false, error: 'The upload did not work. Try again.' };
 }
 
+/** The game host changes a question of the running game. */
+export const changeQuestion = (code: string, change: unknown) => call<unknown>(`/api/rooms/${code}/question`, change);
+
 export type Reaction = { k: number; who: string };
 export type Gone = 'removed' | 'missing';
 
@@ -62,8 +66,18 @@ export function useRoom(code: string, onGone: (why: Gone) => void, tv = false) {
   useEffect(() => { gone.current = onGone; });
 
   useEffect(() => {
-    let best = -Infinity, source: EventSource | undefined, over = false, heard = Date.now();
+    let clock: Clock | null = null, source: EventSource | undefined, over = false, heard = Date.now();
     let retry: ReturnType<typeof setTimeout> | undefined, worry: ReturnType<typeof setTimeout> | undefined;
+    const drift = () => Date.now() - performance.now();
+    let steady = drift();
+    /** Asks the server for its time. The answer to a beat brings it along. */
+    const sync = async (beat = false) => {
+      const asked = Date.now(), from = performance.now();
+      const res = await (beat ? call<{ now: number }>(`/api/rooms/${code}/here`, {}, 10_000) : call<{ now: number }>('/api/time'));
+      if (over || !res.ok || typeof res.data.now !== 'number') return;
+      clock = better(clock, measure(asked, performance.now() - from, res.data.now));
+      setSkew(clock.skew);
+    };
     const up = () => { heard = Date.now(); clearTimeout(worry); worry = undefined; setOnline(true); };
     const down = () => { worry ??= setTimeout(() => setOnline(false), HICCUP_MS); };
     const stop = () => { clearTimeout(retry); source?.close(); };
@@ -77,13 +91,12 @@ export function useRoom(code: string, onGone: (why: Gone) => void, tv = false) {
       source.onmessage = (e) => {
         const next: RoomView = JSON.parse(e.data);
         up();
-        // A slow message only makes this smaller, so the biggest value is the best guess.
-        best = Math.max(best, next.now - Date.now());
-        setSkew(best);
+        // Good enough until the first real measurement.
+        if (!clock) setSkew(next.now - Date.now());
         setView((old) => (old && old.version > next.version ? old : next));
       };
       source.addEventListener('fx', (e) => onReaction.current?.(JSON.parse((e as MessageEvent).data)));
-      source.addEventListener('beat', () => { up(); if (!tv) void call(`/api/rooms/${code}/here`, {}, 10_000); });
+      source.addEventListener('beat', () => { up(); void sync(!tv); });
       source.addEventListener('renew', open);
       source.addEventListener('away', (e) => setAway(JSON.parse((e as MessageEvent).data)));
       source.addEventListener('gone', (e) => end(JSON.parse((e as MessageEvent).data)));
@@ -100,6 +113,14 @@ export function useRoom(code: string, onGone: (why: Gone) => void, tv = false) {
       };
     };
     open();
+    const first = [0, 1000, 3000].map((ms) => setTimeout(() => void sync(), ms));
+    // The clock of this device was changed, or it slept: measure again at once.
+    const clockWatch = setInterval(() => {
+      if (Math.abs(drift() - steady) < 200) return;
+      steady = drift();
+      clock = null;
+      void sync();
+    }, 1000);
     // A phone that was asleep or changed its network often does not notice that the old connection is dead.
     const check = () => { if (!document.hidden && Date.now() - heard > SILENCE_MS) { down(); open(); } };
     const wake = () => { if (!document.hidden && (source?.readyState !== EventSource.OPEN || Date.now() - heard > BEAT_LATE_MS)) open(); };
@@ -113,6 +134,8 @@ export function useRoom(code: string, onGone: (why: Gone) => void, tv = false) {
       stop();
       clearTimeout(worry);
       clearInterval(watch);
+      clearInterval(clockWatch);
+      first.forEach(clearTimeout);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('pageshow', wake);
       window.removeEventListener('online', open);

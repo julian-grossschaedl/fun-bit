@@ -6,16 +6,17 @@ import { Dialog } from '@/core/ui/dialogs';
 import type { IconName } from '@/core/ui/icon-data';
 import { Icon } from '@/core/ui/pixels';
 import { hexOf, hslOf } from '../quiz-file/color';
-import { kindOf, LIMITS, needsTeams, problemOf, type FinalTile, type Kind, type Media, type Tile } from '../quiz-file/quiz';
+import { isLive, kindOf, LIMITS, needsTeams, problemOf, type FinalTile, type Kind, type Media, type Tile } from '../quiz-file/quiz';
 import { ColorPicker } from './color-picker';
 
 const LETTERS = 'ABCDEF';
 export const KINDS: [Kind, string, IconName][] = [
-  ['buzz', 'Buzzer', 'buzz'], ['all', 'Everyone types', 'pencil'], ['mc', 'Multiple choice', 'list'], ['color', 'Color', 'drop'],
+  ['buzz', 'Buzzer', 'buzz'], ['first', 'Picker first', 'mic'], ['all', 'Everyone types', 'pencil'], ['mc', 'Multiple choice', 'list'], ['color', 'Color', 'drop'],
   ['pair', 'Team clue', 'people'], ['team', 'Every team types', 'bubble'], ['match', 'Word match', 'match'],
 ];
 const HELP: Record<Kind, string> = {
   buzz: 'The first player to buzz gets to answer.',
+  first: 'Everyone sees the question at once. Whoever picked the tile answers first. If that is wrong, the buzzers open for everyone else.',
   all: 'Every player types an answer. Only the game host sees them.',
   mc: 'Every player picks one choice. The points are added automatically.',
   color: 'Every player mixes a color. The closest one gets the points automatically.',
@@ -25,17 +26,17 @@ const HELP: Record<Kind, string> = {
 };
 /** The short version for the cards. */
 const SHORT: Record<Kind, string> = {
-  buzz: 'First to buzz says it out loud', all: 'Everyone writes, you mark', mc: 'Everyone picks A, B, C...', color: 'Mix a color, closest wins',
+  buzz: 'First to buzz says it out loud', first: 'The picker answers, then the others buzz', all: 'Everyone writes, you mark', mc: 'Everyone picks A, B, C...', color: 'Mix a color, closest wins',
   pair: 'One writes a clue, the team guesses', team: 'One answer per team, typed together', match: 'Two write the same word',
 };
-const GROUPS: [string, Kind[]][] = [['Everyone', ['buzz', 'all', 'mc', 'color']], ['Only in teams', ['pair', 'team', 'match']]];
+const GROUPS: [string, Kind[]][] = [['Everyone', ['buzz', 'first', 'all', 'mc', 'color']], ['Only in teams', ['pair', 'team', 'match']]];
 const MEDIA: [MediaKind, string, IconName][] = [['pic', 'Picture', 'picture'], ['snd', 'Sound', 'note'], ['vid', 'Video', 'film']];
 const TIMES: [number | undefined, string][] = [[undefined, 'Default'], [0, 'No limit'], [15, '15'], [30, '30'], [60, '60']];
 
 type Tab = 'question' | 'answer' | 'extras';
 
 export function withKind(t: Tile, kind: Kind): Tile {
-  const { all: _a, mc: _m, color: _c, pair: _p, team: _t, match: _w, ...rest } = t;
+  const { first: _f, all: _a, mc: _m, color: _c, pair: _p, team: _t, match: _w, ...rest } = t;
   if (kind === 'buzz') return rest;
   const next: Tile = { ...rest, [kind]: true };
   if (kind === 'mc' && !next.opts) { next.opts = [t.a, '', '', '']; next.ok = 0; }
@@ -87,13 +88,13 @@ function MediaPicker({ label, alt, media, onChange }: { label: string; alt: stri
 }
 
 /** Shows the chosen answer type. "Change type" opens all of them as cards. */
-function KindPicker({ kind, final, onPick }: { kind: Kind; final: boolean; onPick: (k: Kind) => void }) {
+function KindPicker({ kind, final, locked, onPick }: { kind: Kind; final: boolean; locked: boolean; onPick: (k: Kind) => void }) {
   const [open, setOpen] = useState(false), [, name, icon] = KINDS.find(([k]) => k === kind)!;
   if (!open) return (
     <div className="px mcard kcard">
       <Icon name={icon} s={3} />
       <span className="kt"><strong className="pf">{name}</strong><span>{HELP[kind]}</span></span>
-      <button type="button" className="px btn small sky" onClick={() => setOpen(true)}><span>Change type</span></button>
+      {!locked && <button type="button" className="px btn small sky" onClick={() => setOpen(true)}><span>Change type</span></button>}
     </div>
   );
   return (
@@ -102,7 +103,7 @@ function KindPicker({ kind, final, onPick }: { kind: Kind; final: boolean; onPic
         <div className="kgroup" key={title}>
           {!final && <div className="lab"><span>{title}</span></div>}
           <div className="kcards">
-            {KINDS.filter(([k]) => list.includes(k) && !(final && k === 'buzz')).map(([k, label, pic]) => (
+            {KINDS.filter(([k]) => list.includes(k) && !(final && isLive(k))).map(([k, label, pic]) => (
               <button key={k} type="button" className={'px opt' + (k === kind ? ' mine' : '')} aria-label={label} aria-pressed={k === kind} onClick={() => { if (k !== kind) onPick(k); setOpen(false); }}>
                 <Icon name={pic} s={3} /><span className="kt"><strong className="pf">{label}</strong><span>{SHORT[k]}</span></span>
               </button>
@@ -114,13 +115,15 @@ function KindPicker({ kind, final, onPick }: { kind: Kind; final: boolean; onPic
   );
 }
 
-export function TileEditor({ tile: t, where, title, position, teams, onChange, onNext, onRemove, onClose }: {
+export function TileEditor({ tile: t, where, title, position, teams, onChange, onNext, onRemove, onClose, live }: {
   tile: Tile | FinalTile; where: 'tile' | 'example' | 'final'; title: string; position: string;
   /** Is the game set to teams? */
   teams: boolean;
   /** Gets a function, so a slow file upload never overwrites what was typed meanwhile. */
   onChange: (fn: (t: Tile) => Tile) => void;
   onNext?: () => void; onRemove?: () => void; onClose: () => void;
+  /** During a game: changes are sent with "Save". `open` = players are on this question right now, so its type stays. */
+  live?: { open: boolean; dirty: boolean; busy: boolean; error: string; onSave: () => void };
 }) {
   const [tab, setTab] = useState<Tab>('question');
   const [hexText, setHexText] = useState<string | null>(null);
@@ -152,7 +155,7 @@ export function TileEditor({ tile: t, where, title, position, teams, onChange, o
   ];
 
   return (
-    <Dialog label="Write a question" panel="dlg" onClose={onClose}>
+    <Dialog label="Write a question" panel="dlg" onClose={live?.dirty ? undefined : onClose}>
       <div className="dh">
         <div className="dt"><h2 className="pf">{title}</h2><p>{position}</p></div>
         {where === 'tile' && (
@@ -182,7 +185,7 @@ export function TileEditor({ tile: t, where, title, position, teams, onChange, o
         )}
         {tab === 'answer' && (
           <>
-            <KindPicker kind={kind} final={final} onPick={(k) => { setHexText(null); onChange((x) => withKind(x, k)); }} />
+            <KindPicker kind={kind} final={final} locked={!!live?.open} onPick={(k) => { setHexText(null); onChange((x) => withKind(x, k)); }} />
             {needsTeams(t) && !teams && <p className="pnote">This only works in teams. In a solo game this board is not eligible.</p>}
             {kind === 'pair' && <Field id="cell-w" label="Task for the writer" note="Only the writers and the game host see this"><input id="cell-w" type="text" maxLength={LIMITS.task} placeholder="Like: Describe a pineapple in three words" value={t.w ?? ''} onChange={(e) => set({ w: e.target.value })} /></Field>}
             {kind !== 'mc' && kind !== 'color' && kind !== 'match' && <Field id="cell-a" label="Answer" note="Only the game host sees this"><input id="cell-a" type="text" maxLength={LIMITS.answer} placeholder="The right answer" value={t.a} onChange={(e) => set({ a: e.target.value })} /></Field>}
@@ -242,13 +245,21 @@ export function TileEditor({ tile: t, where, title, position, teams, onChange, o
           </>
         )}
       </div>
-      <div className="df">
-        {onRemove && <button type="button" className="px btn plain" onClick={onRemove}><span>Remove</span></button>}
-        {(tab === 'question' || onNext) && <button type="button" className="px btn plain" onClick={onClose}><span>Done</span></button>}
-        {tab === 'question' ? <button type="button" className="px btn" onClick={() => setTab('answer')}><span>Next: Answer</span></button>
-          : onNext ? <button type="button" className="px btn" onClick={onNext}><span>Next tile</span></button>
-          : <button type="button" className="px btn" onClick={onClose}><span>Done</span></button>}
-      </div>
+      {live?.error && <p className="err" role="alert"><Icon name="alert" /><span>{live.error}</span></p>}
+      {live ? (
+        <div className="df">
+          <button type="button" className="px btn plain" onClick={onClose}><span>Cancel</span></button>
+          <button type="button" className="px btn" disabled={live.busy || !live.dirty || !t.q.trim()} onClick={live.onSave}><span><Icon name="save" /></span><span>{live.busy ? 'One moment...' : 'Save'}</span></button>
+        </div>
+      ) : (
+        <div className="df">
+          {onRemove && <button type="button" className="px btn plain" onClick={onRemove}><span>Remove</span></button>}
+          {(tab === 'question' || onNext) && <button type="button" className="px btn plain" onClick={onClose}><span>Done</span></button>}
+          {tab === 'question' ? <button type="button" className="px btn" onClick={() => setTab('answer')}><span>Next: Answer</span></button>
+            : onNext ? <button type="button" className="px btn" onClick={onNext}><span>Next tile</span></button>
+            : <button type="button" className="px btn" onClick={onClose}><span>Done</span></button>}
+        </div>
+      )}
     </Dialog>
   );
 }
