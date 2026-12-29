@@ -2,9 +2,10 @@
 // The board maker. Everything stays on this device until the host goes back to the lobby.
 import { useState } from 'react';
 import type { Settings } from '@/core/game-contract';
+import { useDrag } from '@/core/ui/drag';
 import { Icon } from '@/core/ui/pixels';
 import type { IconName } from '@/core/ui/icon-data';
-import { fit, hintsOf, infoOf, kindOf, LIMITS, newBoard, newExample, newFinal, problemOf, tilesOf, written, type Board, type Quiz, type Tile } from '../quiz-file/quiz';
+import { fit, hintsOf, infoOf, kindOf, LIMITS, newBoard, newExample, newFinal, problemOf, swapTiles, tilesOf, written, type Board, type Quiz, type Tile } from '../quiz-file/quiz';
 import { LoadDialog, makeFile, SavedFileDialog, type SavedFile } from './quiz-dialogs';
 import { KINDS, TileEditor, withKind } from './tile-editor';
 import type { Quizzes } from './use-quizzes';
@@ -25,6 +26,8 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
 
   const editBoard = (fn: (b: Board) => Board) => { setSure(false); quizzes.edit((q) => ({ ...q, boards: q.boards.map((b, i) => (i === bi ? fit(fn(b)) : b)) })); };
   const editCat = (c: number, fn: (x: Board['cats'][number]) => Board['cats'][number]) => editBoard((b) => ({ ...b, cats: b.cats.map((x, i) => (i === c ? fn(x) : x)) }));
+  // Places are called "column:row". Only the same column fits.
+  const grab = useDrag<{ c: number; r: number }>('maker', (t, to) => to.startsWith(t.c + ':') && to !== `${t.c}:${t.r}`, (t, to) => editBoard((b) => swapTiles(b, t.c, t.r, Number(to.split(':')[1]))));
   const editTile = (at: Cell, fn: (t: Tile) => Tile) => {
     if (at.at === 'final') return quizzes.edit((q) => { const last = q.last ?? newFinal(); return { ...q, last: { topic: last.topic, ...fn(last) } }; });
     if (at.at === 'example') return editCat(at.c, (x) => ({ ...x, ex: fn(x.ex ?? newExample()) }));
@@ -96,7 +99,7 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
                     {cat.cells.slice(0, board.rows).map((t, r) => {
                       const has = written(t), problem = problemOf(t), kind = KIND_TEXT[kindOf(t)]!;
                       return (
-                        <button key={r} type="button" className={`px tile t${c % 6}${has ? '' : ' blank'}`} title={problem || undefined} aria-label={`${catName(c)}, ${t.p} points, ${has ? kind.label.toLowerCase() : 'empty'}`} onClick={() => setCell({ at: 'tile', c, r })}>
+                        <button key={r} type="button" data-drop={`${c}:${r}`} onPointerDown={(e) => grab(e, { c, r })} className={`px tile drag t${c % 6}${has ? '' : ' blank'}`} title={problem || undefined} aria-label={`${catName(c)}, ${t.p} points, ${has ? kind.label.toLowerCase() : 'empty'}`} onClick={() => setCell({ at: 'tile', c, r })}>
                           <span className="p pf">{t.p}</span><span className="qs">{has ? t.q : 'Empty'}</span>
                           {!has && <span className="add"><Icon name="plus" s={1.5} /></span>}
                           <span className="mk">{has && <>{problem && <span className="bad"><Icon name="alert" /></span>}<Icon name={kind.icon} />{hintsOf(t).length > 0 && <Icon name="bulb" />}{(t.m ?? t.am) && <Icon name={MEDIA_ICON[(t.m ?? t.am)!.k]} />}</>}</span>
@@ -109,7 +112,7 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
             })}
           </div></div>
           <div className="mf">
-            <span>{done} of {total} tiles written.{done < total && ' Empty tiles stay out of the game.'}</span>
+            <span>{done} of {total} tiles written.{done < total && ' Empty tiles stay out of the game.'} Drag a tile onto another one in its column to swap the questions.</span>
             <span className="leg">{KINDS.map(([k, label, icon]) => <LegendItem key={k} icon={icon} label={label} />)}<LegendItem icon="bulb" label="Hints" /><LegendItem icon="alert" label="Not finished" /></span>
             <button type="button" className="px btn" disabled={quizzes.busy} onClick={onUse}><span>{quizzes.busy ? 'One moment...' : 'Use this quiz'}</span></button>
           </div>

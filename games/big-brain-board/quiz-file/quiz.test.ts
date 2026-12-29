@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mediaProblem } from '@/core/media/limits';
 import { hexOf, hslOf } from './color';
-import { cleanQuiz, fit, fromFile, infoOf, isEmbedded, isExampleArt, kindOf, mapTiles, newQuiz, problemOf, toFile, type Quiz } from './quiz';
+import { cleanQuiz, fit, fromFile, infoOf, isEmbedded, isExampleArt, kindOf, mapTiles, newQuiz, problemOf, swapTiles, toFile, type Quiz } from './quiz';
 import samples from './samples.json';
 
 const PNG = 'data:image/png;base64,AAAA';
@@ -78,4 +78,13 @@ it('explains why a file does not work', () => {
   expect(mediaProblem('pic', 'image/png', 1000)).toBe('');
   expect(mediaProblem('pic', 'image/svg+xml', 1000)).toContain('does not work');
   expect(mediaProblem('snd', 'audio/mpeg', 11 * 1024 * 1024)).toContain('The limit is 10 MB');
+});
+
+it('swaps two questions of a column, and the points stay', () => {
+  const b = fit({ cols: 2, rows: 3, cats: [{ name: 'A', cells: [{ q: 'one', a: '1', p: 100, hints: ['h'] }, { q: 'two', a: '2', p: 250 }] }, { name: 'B', cells: [{ q: 'other', a: '', p: 100 }] }] });
+  const s = swapTiles(b, 0, 0, 1);
+  expect(s.cats[0]!.cells.slice(0, 2)).toEqual([{ q: 'two', a: '2', p: 100 }, { q: 'one', a: '1', p: 250, hints: ['h'] }]);
+  expect([s.cats[0]!.cells[2], s.cats[1]]).toEqual([b.cats[0]!.cells[2], b.cats[1]]);
+  expect(swapTiles(s, 0, 1, 0)).toEqual(b);
+  expect(swapTiles(b, 0, 0, 99)).toEqual(b);
 });

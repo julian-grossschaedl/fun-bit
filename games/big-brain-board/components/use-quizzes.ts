@@ -37,6 +37,9 @@ export function useQuizzes(code: string, view: RoomView, active = true) {
   const publish = useCallback(async (quiz: Quiz): Promise<boolean> => {
     if (sent.current === quiz) return true;
     setBusy(true);
+    // Now, not in a moment: after a quick reload the quiz of the room has to be on this device.
+    clearTimeout(timer.current);
+    if (latest.current) await writeWork(latest.current).catch(() => setError(NO_SPACE));
     try {
       const media: Media[] = [];
       mapMedia(quiz, (m) => { if (!isExampleArt(m.u)) media.push(m); return m; });

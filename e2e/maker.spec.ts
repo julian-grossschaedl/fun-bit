@@ -194,3 +194,17 @@ test('works on a phone, and guests cannot change the quiz', async ({ browser }) 
   }
   expect(errors).toEqual([]);
 });
+
+test('a reload right after "Use this quiz" does not lock the quiz', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 1024 } })).newPage();
+  await host(page);
+  await button(page, 'Settings').click();
+  await button(page, 'New quiz').click();
+  await page.getByLabel('Quiz name').fill('Fast');
+  await button(page, 'Use this quiz').click();
+  await expect(page.locator('.dlg')).toContainText('Fast');
+  await page.reload();
+  await button(page, 'Settings').click();
+  await expect(page.locator('.dlg')).toContainText('Fast');
+  await expect(button(page, 'Edit')).toBeEnabled();
+});

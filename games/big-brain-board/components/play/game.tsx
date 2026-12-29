@@ -5,6 +5,7 @@ import type { Reaction } from '@/core/realtime/client';
 import type { RoomAction } from '@/core/room/types';
 import type { RoomView } from '@/core/room/view';
 import { LeaveDialog, SoundDialog } from '@/core/ui/dialogs';
+import { GameBar, MenuDialog } from '@/core/ui/game-bar';
 import { Icon } from '@/core/ui/pixels';
 import { play as playSound, tone, useSound } from '@/core/ui/sound';
 import type { GameAction } from '../../rules/apply';
@@ -14,7 +15,7 @@ import type { Where } from '../../quiz-file/quiz';
 import { EditList, EditQuestion, openWhere } from './edit';
 import { BackDialog, BetList, BetScreen, FixDialog, MovePlayers, WinnerBody, WinnerScreen } from './more';
 import { AnswerMedia, Chips, hostStep, Judge, Options, Question, QuestionText, RightAnswer, rowsOf, stepAction, Steal, Waiting } from './question';
-import { BoardGrid, BonusBanner, canReact, hostName, litSide, Logo, mayPick, Reactions, Scores, setting, SoundButton, spinning, statusText, type G } from './shared';
+import { BoardGrid, BonusBanner, canReact, litSide, Logo, mayPick, ReactIcon, Reactions, Scores, setting, spinning, statusText, type G } from './shared';
 import { facts, tvSayText } from './texts';
 
 /** Server time, refreshed only while something on the screen moves with it. */
@@ -139,16 +140,13 @@ function useGame({ view, play, skew, send, react }: Props, tv: boolean, openSoun
 }
 
 export function GameScreen(props: Props & { onLeave: () => void }) {
-  const [dialog, setDialog] = useState<'' | 'sound' | 'fix' | 'move' | 'leave'>(''), [back, setBack] = useState(''), [sureEnd, setSureEnd] = useState(false);
+  const [dialog, setDialog] = useState<'' | 'menu' | 'sound' | 'fix' | 'move' | 'leave'>(''), [back, setBack] = useState(''), [reacting, setReacting] = useState(false);
   const [list, setList] = useState(false), [editing, setEditing] = useState<Where | null>(null);
   const g = useGame(props, false, () => setDialog('sound')), { play, view } = g, q = play.q, host = play.isGameHost, close = () => setDialog('');
   const last = play.board + 1 >= play.boards, busy = spinning(g), nextHost = view.players.find((p) => p.id !== view.me);
 
-  useEffect(() => {
-    if (!sureEnd) return;
-    const t = setTimeout(() => setSureEnd(false), 4000);
-    return () => clearTimeout(t);
-  }, [sureEnd]);
+  const spin = () => g.step({ type: 'spin', spins: play.spins }), next = () => g.step({ type: 'next', board: play.board });
+  const nextText = !last ? 'Next board' : play.finalNext ? 'Final bet' : 'Final scores';
 
   // Space bar: the buzzer for players, the next step for the game host. Never while someone types.
   const space = useRef<(() => void) | null>(null);
@@ -171,23 +169,14 @@ export function GameScreen(props: Props & { onLeave: () => void }) {
   return (
     <>
       <main className="play">
-        <header className={'ph2' + (host ? '' : ' pl2')}>
-          <Logo />
-          <div className="pinfo"><strong className="pf">Board {play.board + 1} of {play.boards}</strong><span className="ghost"><Icon name="mic" /><span>{host ? "You're the game host" : `${hostName(g)} is the game host`}</span></span><SoundButton g={g} /></div>
-          {host ? (
-            <div className="ma">
-              <button type="button" className={'px btn small ' + (sureEnd ? 'red' : 'plain')} onClick={() => (sureEnd ? g.send({ type: 'backToLobby' }) : setSureEnd(true))}><span>{sureEnd ? 'Really end?' : 'End game'}</span></button>
-              <button type="button" className={'px btn small ' + (play.turn ? 'plain' : '')} disabled={busy} onClick={() => g.step({ type: 'spin', spins: play.spins })}><span><Icon name="die" /></span><span>Who starts?</span></button>
-              {!!setting(view, 'screen') && <button type="button" className="px btn small plain tvb" onClick={() => window.open(`/tv/${view.code}`, '_blank')}><span><Icon name="tv" /></span><span>TV</span></button>}
-              <button type="button" className="px btn small sky fixb" aria-label="Fix points" onClick={() => setDialog('fix')}><span><Icon name="pencil" /></span><span className="rwt">Fix points</span></button>
-              {play.edit && <button type="button" className="px btn small plain sq fixb" aria-label="Edit questions" title="Edit questions" onClick={() => setList(true)}><span><Icon name="bubble" /></span></button>}
-              <button type="button" className={'px btn small ' + (play.free ? 'yellow' : '')} onClick={() => g.step({ type: 'next', board: play.board })}><span>{!last ? 'Next board' : play.finalNext ? 'Final bet' : 'Final scores'}</span></button>
-            </div>
-          ) : <button type="button" className="px btn small plain lv" aria-label="Leave the game" onClick={() => setDialog('leave')}><span><Icon name="door" /></span><span className="rwt">Leave game</span></button>}
-        </header>
+        <GameBar title={`Board ${play.board + 1} of ${play.boards}`} onMenu={host ? () => setDialog('menu') : undefined} onSound={g.openSound} onLeave={() => setDialog('leave')}>
+          {host && !play.turn && <button type="button" className="px btn small" disabled={busy} onClick={spin}><span><Icon name="die" /></span><span>Who starts?</span></button>}
+          {host && !play.free && <button type="button" className="px btn small yellow" onClick={next}><span>{nextText}</span></button>}
+          {canReact(g) && <button type="button" className={'px btn small sq ' + (reacting ? 'yellow' : 'plain')} aria-label="Reactions" aria-pressed={reacting} onClick={() => setReacting(!reacting)}><span><ReactIcon k={1} /></span></button>}
+        </GameBar>
         <p className={'stat pf' + (mayPick(g) ? ' myturn' : '')} role="status">{statusText(g)}</p>
         {!g.phone || mayPick(g) ? <BoardGrid g={g} onBack={setBack} /> : <section className="px panel lookup"><span className="lkt"><Icon name="tv" s={9} /></span><h2 className="pf">Look at the big screen!</h2><p>Your phone wakes up when it is time to pick, buzz or answer.</p></section>}
-        {canReact(g) && <Reactions g={g} />}
+        {canReact(g) && reacting && <Reactions g={g} />}
         <Scores g={g} />
       </main>
       {q && <Question key={q.n} g={g} q={q} onEdit={() => setEditing(openWhere(play))} />}
@@ -195,6 +184,16 @@ export function GameScreen(props: Props & { onLeave: () => void }) {
       {play.phase === 'done' && <WinnerScreen g={g} />}
       {list && play.edit && <EditList g={g} edit={play.edit} onPick={setEditing} onClose={() => setList(false)} />}
       {editing && play.edit && <EditQuestion key={JSON.stringify(editing)} g={g} edit={play.edit} where={editing} onClose={() => setEditing(null)} />}
+      {dialog === 'menu' && host && (
+        <MenuDialog onClose={close} onEnd={() => g.send({ type: 'backToLobby' })} items={[
+          !!play.turn && !busy && { label: 'Who starts?', icon: 'die', onClick: spin },
+          { label: 'Fix points', icon: 'pencil', onClick: () => setDialog('fix') },
+          !!play.edit && { label: 'Edit questions', icon: 'bubble', onClick: () => setList(true) },
+          !!play.free && { label: nextText, icon: 'play', onClick: next },
+          !!setting(view, 'screen') && { label: 'Open the TV view', icon: 'tv', onClick: () => window.open(`/tv/${view.code}`, '_blank') },
+          { label: 'Sound settings', icon: 'soundOn', onClick: () => setDialog('sound') },
+        ]} />
+      )}
       {dialog === 'fix' && host && <FixDialog g={g} onMove={() => setDialog('move')} onClose={close} />}
       {dialog === 'move' && host && <MovePlayers g={g} onClose={close} />}
       {back && host && !q && <BackDialog g={g} at={back} onClose={() => setBack('')} />}

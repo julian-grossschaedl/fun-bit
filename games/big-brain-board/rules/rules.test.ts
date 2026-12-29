@@ -71,6 +71,31 @@ describe('buzzer', () => {
     expect(g.play.q!.shown).toBe(true);
     expect(g.scores).toEqual({ A: 100, B: -50, C: 0 });
   });
+  it('"Everyone types" in teams: every player answers, every mark counts for the team', () => {
+    const g = teams().open(KIND.all).show().answer('A', 'one').answer('C', 'two').answer('B', 'three'); // A and C are team t0
+    expect(() => g.answer('A', 'again')).toThrow('already in');
+    expect(g.view('H').q!.answers).toEqual({ A: 'one', C: 'two', B: 'three' });
+    expect(g.view('C').q!.answers).toEqual({ C: 'two' });
+    expect(g.view('tv').q!.answers).toEqual({});
+    g.mark('A', 'r').mark('C', 'r').mark('B', 'w');
+    expect(g.scores).toEqual({ t0: 200, t1: -50 });
+    expect(g.ignored('H', { type: 'mark', n: g.n, key: 't0', k: 'r' })).toBe(true);
+    expect(g.ignored('H', { type: 'mark', n: g.n, key: 'D', k: 'r' })).toBe(true); // D has not answered
+    g.mark('C', 'w');
+    expect(g.scores).toEqual({ t0: 50, t1: -50 });
+    g.reveal().close();
+    expect(g.play.log['0-1-0']).toMatchObject({ t0: { d: 50, r: 1, w: 1 }, t1: { d: -50 } });
+  });
+  it('the final in teams: everyone types, but one bet means one mark', () => {
+    const g = teams();
+    g.do('H', { type: 'fix', side: 't0', to: 300, id: '' }).do('H', { type: 'next', board: 0 }).do('H', { type: 'next', board: 1 });
+    g.do('A', { type: 'bet', amount: 300 }).do('H', { type: 'bets' }).show().answer('A', 'one').answer('C', 'two').reveal();
+    expect(g.view('H').q!.answers).toEqual({ A: 'one', C: 'two' });
+    expect(g.play.q!.marks.t0).toBeUndefined();
+    expect(g.play.q!.marks.t1).toMatchObject({ k: 'w' }); // nobody answered
+    g.mark('t0', 'r').close();
+    expect(g.scores.t0).toBe(600);
+  });
   it('is open before the question is shown', () => {
     const g = solo().open(KIND.buzz).buzz('A');
     expect(g.view('B').q!.text).toBeNull();
@@ -449,7 +474,7 @@ it('secrets never leak, and random actions never break the game', () => {
       const p = g.play, q = p.q, n = rng() < 0.9 ? (q?.n ?? p.n) : p.n - 1, side = pick(g.view('H').sides).id, buzz = q?.buzz.length ?? 0, text = `ANS${i}X`;
       const c = pick([0, 1, 2, 3, 4, 5, 6]), r = pick([0, 1]), open: GameAction = { type: 'open', at: pick(['tile', 'tile', 'ex']), c, r, n };
       const a = pick<GameAction>(q ? [
-        { type: 'show', n }, { type: 'show', n }, { type: 'show', n }, { type: 'hint', n, i: q.tips }, { type: 'reveal', n, buzz }, { type: 'reopen', n, buzz }, { type: 'mark', n, key: pick([side, 'b0', 'b1']), k: pick(['r', 'w', null]) },
+        { type: 'show', n }, { type: 'show', n }, { type: 'show', n }, { type: 'hint', n, i: q.tips }, { type: 'reveal', n, buzz }, { type: 'reopen', n, buzz }, { type: 'mark', n, key: pick([side, pick(ids), 'b0', 'b1']), k: pick(['r', 'w', null]) },
         { type: 'give', n, side }, { type: 'put', n }, { type: 'close', n }, { type: 'close', n }, { type: 'buzz', n }, { type: 'answer', n, text: pick([text, 'A', 'B', '#12AB34']) }, { type: 'answer', n, text }, { type: 'clue', n, text }, { type: 'clue', n, text },
         { type: 'share', n, text }, { type: 'lock', n, text }, { type: 'redo', n }, { type: 'word', n, text: pick([text, 'same']) }, { type: 'word', n, text }, { type: 'steal', n, from: side }, { type: 'time', n }, { type: 'notime', n },
       ] : [
@@ -474,7 +499,7 @@ it('secrets never leak, and random actions never break the game', () => {
         if (x.tips < 1) expect(data).not.toMatch(/HINTONE/);
         if (x.tips < 2) expect(data).not.toMatch(/HINTTWO/);
         if (x.writers[view.my] !== id) expect(data).not.toMatch(/TASKTEXT/);
-        for (const [s, t] of Object.entries(x.answers)) if (s !== view.my && t.startsWith('ANS')) expect(data).not.toContain(`"${t}"`);
+        for (const [s, t] of Object.entries(x.answers)) if (s !== view.my && s !== id && t.startsWith('ANS')) expect(data).not.toContain(`"${t}"`);
         for (const s of Object.keys(x.clues)) if (s !== view.my || (x.writers[s] !== id && !x.given[s])) expect(v.clues[s]).toBeUndefined();
         for (const [s, t] of Object.entries(x.shared)) if (s !== view.my) expect(data).not.toContain(`"${t}"`);
         for (const [w, t] of Object.entries(x.words)) if (w !== id && t.startsWith('ANS')) expect(data).not.toContain(t);

@@ -4,17 +4,23 @@ import type { QuestionView, SideView } from '../../view/view';
 import { matchPercent } from '../../quiz-file/color';
 import { both, hostName, nameOf, setting, sideName, type G } from './shared';
 
+/** Who has to answer: the sides, or every single player for "Everyone types" in teams. */
+export const seatsOf = (g: G, q: QuestionView): SideView[] => (q.kind !== 'all' || !g.teams ? g.play.sides : g.play.sides.flatMap((s) => s.members.map((id) => ({ ...s, id, name: nameOf(g, id), members: [id] }))));
+/** Has this side answered? In teams with "Everyone types": has anyone on it? */
+export const hasAnswer = (q: QuestionView, s: SideView) => (q.kind === 'all' ? s.members.some((id) => q.has.includes(id)) : q.has.includes(s.id));
+const answerOf = (g: G, q: QuestionView, s: SideView) => (q.kind !== 'all' || s.members.length < 2 ? q.answers[q.kind === 'all' ? s.members[0]! : s.id] : s.members.filter((id) => q.answers[id] !== undefined).map((id) => `${nameOf(g, id)}: ${q.answers[id]}`).join(', ') || undefined);
+
 /** Facts about the open question that many parts need. */
 export function facts(g: G, q: QuestionView) {
   const { my } = g.play, me = g.view.me, last = q.buzz.at(-1), cur = last && !q.marks['b' + last.n] ? last : null, live = isLive(q.kind);
   const ms = q.until !== null ? Math.max(0, q.until - g.now) : q.left, over = q.asked && !q.shown && q.over;
   // Only the server says when the time is over. A phone with a wrong clock must never lock its own buttons.
-  const mySide = g.play.sides.find((s) => s.id === my), writer = my ? q.writers[my] ?? '' : '', duo = my ? q.duo[my] ?? [] : [];
+  const mySide = g.play.sides.find((s) => s.id === my), writer = my ? q.writers[my] ?? '' : '', duo = my ? q.duo[my] ?? [] : [], seats = seatsOf(g, q);
   return {
     cur, live, group: !live, over, seconds: ms === null ? null : Math.ceil(ms / 1000), ms,
     paused: !!cur && !cur.auto, auto: !!cur?.auto, first: q.buzz[0],
     may: !!my && !over && q.canBuzz.includes(my), anyMay: !over && q.canBuzz.length > 0,
-    answered: !!my && q.has.includes(my), done: `${g.play.sides.filter((s) => q.has.includes(s.id)).length} of ${g.play.sides.length} have answered`,
+    answered: !!my && q.has.includes(q.kind === 'all' ? me : my), done: `${seats.filter((s) => hasAnswer(q, s)).length} of ${seats.length} have answered`,
     iWrite: !!writer && writer === me, writer, given: !!my && q.given.includes(my), alone: (mySide?.members.length ?? 0) < 2,
     duo, inDuo: duo.includes(me), wonBy: Object.entries(q.marks).find(([k, m]) => k.startsWith('b') && m.k === 'r')?.[1].side ?? '',
   };
@@ -27,12 +33,18 @@ const curName = (g: G, f: Facts) => { const c = f.cur; return !c ? '' : c.auto ?
 export function sayText(g: G, q: QuestionView, f: Facts, unmarked: boolean): string {
   const host = g.play.isGameHost, { my } = g.play, boss = hostName(g);
   if (q.at === 'fin' && host && q.shown && unmarked) return 'Mark every answer to see who won.';
-  if (!(q.asked || f.live) || q.shown) return '';
+  if (q.shown) return '';
+  if (host && !q.asked && !q.buzz.length) return f.live ? 'Read it out loud. Buzzers are open.' : 'Players are waiting for the question.';
+  if (!(q.asked || f.live)) return '';
+  // The highlighted row with "Right" and "Wrong" says it already.
+  if (host && f.cur) return '';
   if (f.over && !f.cur) return !host && f.live ? '' : "Time's up!" + (host && f.group ? ` ${f.done}.` : '');
   switch (q.kind) {
-    case 'color': return host ? `${f.done}. Show the answer to see who is closest.` : f.answered ? `Sent! ${f.done}.` : 'Mix the color you think it is!';
-    case 'mc': return host ? `${f.done}. Show the answer to hand out the points.` : f.answered ? `${f.done}. You can still change yours.` : 'Pick your answer!';
-    case 'all': return host ? 'Only you can see these answers.' : f.answered ? `Sent! Only ${boss} can see what you wrote.` : '';
+    case 'color': return host ? `${f.done}. Show the answer to see who is closest.` : f.answered ? 'Sent!' : 'Mix the color you think it is!';
+    case 'mc': return host ? `${f.done}. Show the answer to hand out the points.` : f.answered ? 'You can still change it.' : 'Pick your answer!';
+    case 'all':
+      if (host) return '';
+      return f.answered ? `Sent! Only ${boss} can see what you wrote.` : g.teams && my ? (q.at === 'fin' ? 'Everyone on your team answers!' : 'Everyone on your team answers. Every answer counts!') : '';
     case 'match': {
       const other = nameOf(g, f.duo.find((id) => id !== g.view.me) ?? '');
       if (host) return `${f.done}. Show the answer to see who matched.`;
@@ -41,9 +53,9 @@ export function sayText(g: G, q: QuestionView, f: Facts, unmarked: boolean): str
       if (!f.inDuo) return `${both(f.duo.map((id) => nameOf(g, id)))} play this one. No helping!`;
       return q.myWord ? (f.answered ? 'You both answered! Did you match?' : `Sent! Waiting for ${other}.`) : `Write what you think ${other} writes!`;
     }
-    case 'team': return host ? 'Only you can see these answers.' : !my ? '' : f.answered ? `Locked in! Only ${boss} can see it.` : 'Talk it over and agree on one answer.';
+    case 'team': return host ? '' : !my ? '' : f.answered ? `Locked in! Only ${boss} can see it.` : 'Talk it over and agree on one answer.';
     case 'pair': {
-      if (host) return g.play.sides.some((s) => q.hasClue.includes(s.id) && !q.given.includes(s.id)) ? 'Check the clue, then show it to the team.' : g.play.sides.every((s) => q.given.includes(s.id)) ? 'Only you can see these answers.' : 'The writers are busy.';
+      if (host) return g.play.sides.some((s) => q.hasClue.includes(s.id) && !q.given.includes(s.id)) ? 'Check the clue, then show it to the team.' : g.play.sides.every((s) => q.given.includes(s.id)) ? '' : 'The writers are busy.';
       if (!my) return '';
       if (f.iWrite && !f.given) return q.hasClue.includes(my) ? `Sent! Only ${boss} can see it for now.` : `Write your clue. Only ${boss} sees it first.`;
       if (f.iWrite && !f.alone) return 'No helping! Your team answers now.';
@@ -85,7 +97,7 @@ export function kindText(g: G, q: QuestionView, f: Facts): string {
 
 /** Small text next to a side in the list. */
 export function rowText(g: G, q: QuestionView, f: Facts, s: SideView): string {
-  const has = q.has.includes(s.id), text = q.answers[s.id], see = g.play.isGameHost || q.shown, bet = q.at === 'fin' && see ? `, bet ${q.bets[s.id] ?? 0}` : '';
+  const has = hasAnswer(q, s), text = answerOf(g, q, s), see = g.play.isGameHost || q.shown, bet = q.at === 'fin' && see ? `, bet ${q.bets[s.id] ?? 0}` : '';
   if (q.kind === 'match' && !has) {
     const duo = q.duo[s.id] ?? [], busy = duo.filter((id) => !q.hasWord.includes(id)).map((id) => nameOf(g, id));
     return !duo.length ? 'Needs two players' : q.shown ? 'Not finished' : busy.length > 1 ? both(busy) + ' are writing...' : `${busy[0]} is writing...`;
@@ -94,7 +106,7 @@ export function rowText(g: G, q: QuestionView, f: Facts, s: SideView): string {
     if (!q.hasClue.includes(s.id)) return `${nameOf(g, q.writers[s.id] ?? '')} is writing...`;
     return q.given.includes(s.id) ? 'Answering...' : g.play.isGameHost ? 'Clue is ready' : 'Clue is in';
   }
-  if (f.live) return `Score ${s.score < 0 ? '\u2212' + -s.score : s.score}`;
+  if (f.live) return '';
   if (has) return !see || text === undefined ? 'Answered' : (q.kind === 'color' ? (q.hex ? `${matchPercent(text, q.hex)}% match` : 'Answered') : q.kind === 'mc' ? `Picked ${text}` : text) + bet;
   return q.shown ? 'No answer' + bet : f.over ? 'Too slow' : q.kind === 'color' ? 'Still mixing...' : q.kind === 'mc' ? 'Still thinking...' : 'Still typing...';
 }

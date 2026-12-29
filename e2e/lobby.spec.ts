@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { host, joinByLink, person, PHONE, shot } from './people';
+import { host, joinByLink, menu, person, PHONE, shot } from './people';
 
 test('a party of four: join, ready, reload, teams, kick, start, leave', async ({ browser }) => {
   const [mochi, bean, zuzu, pip, tv] = [await person(browser), await person(browser, PHONE), await person(browser), await person(browser), await person(browser)];
@@ -78,7 +78,7 @@ test('a party of four: join, ready, reload, teams, kick, start, leave', async ({
   await mochi.page.getByRole('button', { name: 'Start game' }).click();
   for (const p of [mochi, bean, zuzu]) await expect(p.page.getByRole('dialog', { name: 'Game starting' })).toBeVisible();
   for (const p of [mochi, bean, zuzu]) await expect(p.page.locator('main.play')).toBeVisible({ timeout: 15_000 });
-  await mochi.page.getByRole('button', { name: 'End game' }).click();
+  await menu(mochi.page, 'End game');
   await mochi.page.getByRole('button', { name: 'Really end?' }).click();
   await expect(bean.page.getByRole('dialog')).toHaveCount(0);
   await mochi.page.getByRole('button', { name: 'Leave lobby' }).last().click();

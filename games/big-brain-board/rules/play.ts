@@ -21,8 +21,9 @@ export type Question = {
   buzz: Buzz[];
   /** Buzzes before this index no longer block anyone (buzzers were reopened). */
   from: number;
-  /** Key: side id, or "b0", "b1"... for one buzz. */
+  /** Key: side id, "b0", "b1"... for one buzz, or the player id for "Everyone types" (side id in the final: one bet, one mark). */
   marks: Record<string, Mark>;
+  /** Key: side id. For "Everyone types" the player id, so everyone on a team has their own answer. */
   answers: Record<string, string>;
   /** Milliseconds left while the clock stands still, and the moment it ends while it runs. Both null = no clock. */
   left: number | null; until: number | null;

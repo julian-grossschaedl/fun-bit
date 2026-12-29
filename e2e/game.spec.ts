@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { button, direct, host, joinByLink, person, PHONE, shot, TV } from './people';
+import { button, direct, host, joinByLink, menu, person, PHONE, shot, TV } from './people';
 
 test.setTimeout(240_000);
 
@@ -51,7 +51,6 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   // The slower ones may find their buzzer locked already, so those clicks give up quickly.
   await Promise.all([button(bean.page, 'BUZZ!').click({ timeout: 2000 }), zuzu.page.keyboard.press('Space'), button(pip.page, 'BUZZ!').click({ timeout: 2000 })].map((p) => p.catch(() => {})));
   await expect(mochi.page.locator('.jd')).toHaveCount(1);
-  await expect(mochi.page.locator('.say2')).toContainText('buzzed first!');
   const winner = (await mochi.page.locator('.jd strong').first().textContent())!;
   await expect(tv.page.locator('.say2')).toContainText(`${winner} buzzed first!`);
   await expect(players[winner]!.page.getByText('You buzzed first! Say your answer out loud.')).toBeVisible();
@@ -82,6 +81,9 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await zuzu.page.getByLabel('Your answer').press('Enter');
   await expect(mochi.page.getByText('a round one')).toBeVisible();
   await shot(mochi.page, 'everyone-types-host');
+  await expect(mochi.page.getByRole('img', { name: 'Waiting for Pip' })).toBeVisible();
+  await expect(pip.page.getByRole('img', { name: 'Bean answered' })).toBeVisible();
+  await shot(pip.page, 'everyone-types-player');
   await step(mochi.page, /Show answer/);
   await button(mochi.page, 'Bean got it right').click();
   await button(mochi.page, 'Zuzu got it wrong').click();
@@ -121,18 +123,24 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await button(mochi.page, 'Bring back, undo points').click();
   await expect(tile(mochi.page, 'Food, 500 points')).toBeVisible();
   const before = parseInt((await score(mochi.page, 'Pip').textContent())!.replace('−', '-'), 10);
+  await shot(mochi.page, 'play-board-host-later');
+  await button(mochi.page, 'Menu').click();
+  await shot(mochi.page, 'host-menu');
   await button(mochi.page, 'Fix points').click();
   await button(mochi.page, 'Give 50 to Pip').click({ clickCount: 3 });
   await expect(score(pip.page, 'Pip')).toHaveText(String(before + 150).replace('-', '−'));
   await shot(mochi.page, 'fix-points');
   await button(mochi.page, 'Done').click();
+  await button(pip.page, 'Reactions').click();
   await pip.page.locator('.reacts .rx').first().click();
   await expect(tv.page.locator('.fx')).toContainText('Pip');
 
   // Two boards, then the secret bet.
-  await step(mochi.page, 'Next board');
+  await pause(mochi.page);
+  await menu(mochi.page, 'Next board');
   await expect(mochi.page.getByText('Board 2 of 2')).toBeVisible();
-  await step(mochi.page, 'Final bet');
+  await pause(mochi.page);
+  await menu(mochi.page, 'Final bet');
   await expect(bean.page.getByText('Sharks')).toBeVisible();
   await button(bean.page, 'All in!').or(button(bean.page, 'Max')).click();
   await shot(bean.page, 'bet-phone');
@@ -175,7 +183,7 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await step(mochi.page, 'Play again');
   await expect(bean.page.getByText('Board 1 of 2')).toBeVisible();
   await expect(score(bean.page, 'Bean')).toHaveText('0');
-  await button(mochi.page, 'End game').click();
+  await menu(mochi.page, 'End game');
   await button(mochi.page, 'Really end?').click();
   for (const p of [mochi, bean, zuzu, pip]) await expect(p.page.locator('main.lobby')).toBeVisible();
   for (const p of [mochi, bean, zuzu, pip, tv]) expect(p.errors).toEqual([]);
@@ -210,6 +218,8 @@ test('a team game with a big screen, and what happens when the host disappears',
   await expect(button(mochi.page, 'Show to team')).toHaveCount(1); // otherwise the second click hits the same button again
   await button(mochi.page, 'Show to team').first().click();
   await expect.poll(async () => (await Promise.all(writing.map((p) => p.page.getByLabel('Your answer').count()))).reduce((a, b) => a + b, 0)).toBe(2);
+  await button(mochi.page, 'More').click();
+  await shot(mochi.page, 'host-more');
   await step(mochi.page, 'Put it back');
 
   // Every team types into one field; at the end of the time the text counts by itself.

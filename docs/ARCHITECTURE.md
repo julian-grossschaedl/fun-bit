@@ -47,6 +47,7 @@ the server only accepts it if the deadline really passed.
 3. Add it to `games/registry.ts` (safe for the browser). The lobby shows the card, with its art from `public/art/` (96x54).
 4. In `games/server.ts` (server only) add its `GameRules` to `RULES`, its starting questions to `stockOf`, and the check for questions from a browser to `checkContent`.
 5. In `app/party-app.tsx` add its game screen, its TV screen and, if it does not use boards, its question editor (`panel` in `QuizTools`).
+   Use `GameBar`, `MenuDialog` and `DoneMark` from `core/ui/game-bar.tsx`, so all games work the same way.
 6. Write tests for the rules and for the view (what each role may and may not see), and a page in `docs/games/`.
 
 `games/whos-cheating/` is the small example to copy from.

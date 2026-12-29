@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoomAction } from '@/core/room/types';
 import type { RoomView } from '@/core/room/view';
 import { Dialog, LeaveDialog, SoundDialog } from '@/core/ui/dialogs';
+import { DoneMark, GameBar, MenuDialog } from '@/core/ui/game-bar';
 import { Avatar, Icon } from '@/core/ui/pixels';
-import { play as playSound, useSound } from '@/core/ui/sound';
+import { play as playSound } from '@/core/ui/sound';
 import type { CheatAction } from '../rules/apply';
 import type { CheatView, TurnView } from '../view/view';
 import './cheat.css';
@@ -56,15 +57,10 @@ function useClock({ play, skew, view }: Props, act: Act, draft: React.RefObject<
 }
 
 export function CheatScreen(props: Props & { onLeave: () => void }) {
-  const { view, play, send, onLeave } = props, sound = useSound(), turn = play.turn;
-  const [dialog, setDialog] = useState<'' | 'sound' | 'leave'>(''), [sureEnd, setSureEnd] = useState(false);
+  const { view, play, send, onLeave } = props, turn = play.turn;
+  const [dialog, setDialog] = useState<'' | 'menu' | 'sound' | 'leave'>('');
   const act: Act = (a) => send({ type: 'game', action: a }), draft = useRef(''), left = useClock(props, act, draft);
   useCues(play, view.me);
-  useEffect(() => {
-    if (!sureEnd) return;
-    const t = setTimeout(() => setSureEnd(false), 4000);
-    return () => clearTimeout(t);
-  }, [sureEnd]);
 
   // Space bar: look at the answer. Never while typing.
   const space = useRef<(() => void) | null>(null), mine = turn?.who === view.me && play.phase === 'answer';
@@ -81,21 +77,11 @@ export function CheatScreen(props: Props & { onLeave: () => void }) {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
-  const host = play.isGameHost, nextHost = view.players.find((p) => p.id !== view.me), gameHost = playerOf(view, view.gameHost)?.name;
+  const host = play.isGameHost, nextHost = view.players.find((p) => p.id !== view.me), n = play.n;
   return (
     <>
       <main className="play">
-        <header className={'ph2' + (host ? '' : ' pl2')}>
-          <Logo />
-          <div className="pinfo"><strong className="pf">Turn {play.n} of {play.turns}</strong><span className="ghost"><Icon name="mic" /><span>{host ? "You're the game host" : `${gameHost} is the game host`}</span></span>
-            <button type="button" className="px btn small plain sq mute" aria-label="Sound settings" onClick={() => setDialog('sound')}><span><Icon name={sound.mute || !sound.vol ? 'soundOff' : 'soundOn'} /></span></button></div>
-          {host ? (
-            <div className="ma">
-              <button type="button" className={'px btn small ' + (sureEnd ? 'red' : 'plain')} onClick={() => (sureEnd ? void send({ type: 'backToLobby' }) : setSureEnd(true))}><span>{sureEnd ? 'Really end?' : 'End game'}</span></button>
-              <button type="button" className="px btn small plain" onClick={() => setDialog('leave')}><span><Icon name="door" /></span><span>Leave game</span></button>
-            </div>
-          ) : <button type="button" className="px btn small plain lv" aria-label="Leave the game" onClick={() => setDialog('leave')}><span><Icon name="door" /></span><span className="rwt">Leave game</span></button>}
-        </header>
+        <GameBar title={`Turn ${play.n} of ${play.turns}`} onMenu={host ? () => setDialog('menu') : undefined} onSound={() => setDialog('sound')} onLeave={() => setDialog('leave')} />
         {turn && <TurnPanel key={play.n} view={view} play={play} turn={turn} left={left} act={act} draft={draft} />}
         {play.phase === 'done' && <section className="px panel ck" />}
         <Scores view={view} play={play} />
@@ -111,12 +97,22 @@ export function CheatScreen(props: Props & { onLeave: () => void }) {
           )}
         </Dialog>
       )}
+      {dialog === 'menu' && host && (
+        <MenuDialog onClose={() => setDialog('')} onEnd={() => void send({ type: 'backToLobby' })} items={[
+          play.phase === 'vote' && { label: 'End voting', icon: 'check', onClick: () => void act({ type: 'endVote', n }) },
+          (play.phase === 'answer' || play.phase === 'vote') && { label: 'Skip this turn', icon: 'play', onClick: () => void act({ type: 'skip', n }) },
+          !!turn?.result && { label: turn.result.correct ? 'Answer was wrong' : 'Answer was right', icon: 'pencil', onClick: () => void act({ type: 'mark', n, correct: !turn.result!.correct }) },
+          { label: 'Sound settings', icon: 'soundOn', onClick: () => setDialog('sound') },
+          { label: 'Leave game', icon: 'door', onClick: () => setDialog('leave') },
+        ]} />
+      )}
       {dialog === 'sound' && <SoundDialog onClose={() => setDialog('')} />}
       {dialog === 'leave' && <LeaveDialog title="Leave the game?" note={(view.me === view.hostId && nextHost ? `The crown goes to ${nextHost.name}. ` : '') + `You can come back with the code ${view.code}.`} onStay={() => setDialog('')} onLeave={onLeave} />}
     </>
   );
 }
 
+/** One thing at a time: the question, then the answer and the vote, then the truth. Votes and points are in the score bar. */
 function TurnPanel({ view, play, turn: t, left, act, draft }: { view: RoomView; play: CheatView; turn: TurnView; left: number | null; act?: Act; draft?: React.RefObject<string> }) {
   const [text, setText] = useState(''), hot = t.who === view.me, who = nameOf(view, t.who), look = playerOf(view, t.who)?.look, n = play.n, host = play.isGameHost;
   const type = (next: string) => { setText(next); if (draft) draft.current = next; };
@@ -124,67 +120,68 @@ function TurnPanel({ view, play, turn: t, left, act, draft }: { view: RoomView; 
   const said = t.answer || (t.timedOut ? 'Time ran out!' : 'Said it out loud'), r = t.result;
   return (
     <section className="px panel ck">
-      <div className="ckh">{look && <Avatar look={look} bob />}<strong>{hot ? 'Your turn!' : `${who} is in the hot seat`}</strong>{left !== null && <span className={'px chip clock pf' + (left <= 10 ? ' low' : '')}><Icon name="clock" /><span>{left} sec</span></span>}</div>
-      <h2 className="asking pf">{t.question}</h2>
+      <div className="ckh">{look && <Avatar look={look} bob />}<strong>{!hot ? who : play.phase === 'answer' ? 'Your turn!' : 'You'}</strong>{left !== null && <span className={'px chip clock pf' + (left <= 10 ? ' low' : '')}><Icon name="clock" /><span>{left} sec</span></span>}</div>
+      <h2 className={'asking pf' + (play.phase === 'answer' ? '' : ' past')}>{t.question}</h2>
 
       {play.phase === 'answer' && (hot && act ? (
         <>
-          {t.right === null ? <button type="button" className="px cks pf" onClick={() => void act({ type: 'peek', n })}>Reveal answer</button> : <div className="px cks pf" role="status">{t.right}</div>}
-          <span className="spc">{t.right === null ? 'Or press the space bar. Nobody can see that you did.' : 'You peeked. Act natural.'}</span>
+          {t.right === null ? <button type="button" className="px cks pf" onClick={() => void act({ type: 'peek', n })}><span>Reveal answer</span><span className="kb" aria-hidden="true">Space</span></button> : <div className="px cks pf" role="status">{t.right}</div>}
           <form className="typeit" onSubmit={(e) => { e.preventDefault(); void act({ type: 'answer', n, text }); }}>
-            <span className="px inp"><input type="text" aria-label="Your answer" placeholder="Type your answer" maxLength={60} autoComplete="off" value={text} onChange={(e) => type(e.target.value)} /></span>
+            <span className="px inp"><input type="text" aria-label="Your answer" placeholder="Type it, or just say it" maxLength={60} autoComplete="off" value={text} onChange={(e) => type(e.target.value)} /></span>
             <button type="submit" className="px btn mint"><span>Lock in</span></button>
           </form>
-          <p>You can also say it out loud and lock in without typing.</p>
         </>
-      ) : <><p>Watch {who} closely. Thinking, or reading?</p>{play.isRunner && <p>Right answer: <b>{t.right}</b></p>}</>)}
+      ) : <p>Watch {who} closely!</p>)}
+      {play.isRunner && !r && <p>Right answer: <b>{t.right}</b></p>}
 
       {play.phase === 'vote' && (
         <>
-          <p>{hot ? 'Your answer' : `${who} answered`}</p>
           <div className="px cksaid pf">{said}</div>
-          {play.isRunner && <p>Right answer: <b>{t.right}</b></p>}
-          {hot ? <p>Keep a straight face. They are voting.</p> : <h3 className="say2 pf">Did {who} peek?</h3>}
+          {hot ? <p>Keep a straight face...</p> : <h3 className="say2 pf">Did {who} peek?</h3>}
           {!hot && act && !play.isRunner && (
             <div className="ckv">
               <button type="button" className="px btn big" aria-pressed={t.myVote === true} onClick={() => void act({ type: 'vote', n, peeked: true })}><span>Peeked!</span></button>
               <button type="button" className="px btn big mint" aria-pressed={t.myVote === false} onClick={() => void act({ type: 'vote', n, peeked: false })}><span>Honest</span></button>
             </div>
           )}
-          <p role="status">Waiting for {t.waiting.map((id) => (id === view.me ? 'you' : nameOf(view, id))).join(', ')}</p>
         </>
       )}
 
       {r && (
         <>
           <h3 className={'pf ckt ' + (t.peeked ? 'yes' : 'no')} role="status">{hot ? (t.peeked ? 'You peeked!' : 'You were honest!') : t.peeked ? `${who} peeked!` : `${who} was honest!`}</h3>
-          <p>Right answer: <b>{t.right}</b>. {who} said: <b>{t.answer || (t.timedOut ? 'nothing in time' : 'it out loud')}</b> ({r.correct ? 'right' : 'wrong'}).{r.caught && ' Caught, so no points for the answer.'}</p>
-          <ul className="ckr">
-            {play.seats.filter((s) => s.id in r.gains).map((s) => {
-              const p = playerOf(view, s.id), vote = r.votes[s.id];
-              return p && <li key={s.id} className={'px sco' + (s.id === view.me ? ' mine' : '')}><Avatar look={p.look} /><span className="n">{p.name}</span>{vote !== undefined && <span className={'tagv' + (vote === t.peeked ? ' ok' : '')}>{vote ? 'Peeked' : 'Honest'}</span>}<span className="pf num">+{r.gains[s.id]}</span></li>;
-            })}
-          </ul>
+          <div className="ckl">
+            <span className={'px cka ' + (r.correct ? 'ok' : 'no')}><Icon name={r.correct ? 'check' : 'close'} /><b>{said}</b><span className="sr">{r.correct ? '(right)' : '(wrong)'}</span></span>
+            {!r.correct && <span>Right answer: <b>{t.right}</b></span>}
+          </div>
+          {host && act && (
+            <div className="ckb">
+              {/* Said out loud: only the game host knows if it was right. A typed answer can be corrected in the menu. */}
+              {!t.answer && !t.timedOut && <button type="button" className="px btn plain" onClick={() => void act({ type: 'mark', n, correct: !r.correct })}><span>{r.correct ? 'Answer was wrong' : 'Answer was right'}</span></button>}
+              <button type="button" className="px btn" onClick={() => void act({ type: 'next', n })}><span>{n < play.turns ? 'Next question' : 'Final scores'}</span></button>
+            </div>
+          )}
         </>
       )}
-
-      {host && act && (
-        <div className="ckb">
-          {play.phase === 'vote' && <button type="button" className="px btn small plain" onClick={() => void act({ type: 'endVote', n })}><span>End voting</span></button>}
-          {!r && <button type="button" className="px btn small plain" onClick={() => void act({ type: 'skip', n })}><span>Skip this turn</span></button>}
-          {r && <button type="button" className="px btn plain" onClick={() => void act({ type: 'mark', n, correct: !r.correct })}><span>{r.correct ? 'Answer was wrong' : 'Answer was right'}</span></button>}
-          {r && <button type="button" className="px btn" onClick={() => void act({ type: 'next', n })}><span>{n < play.turns ? 'Next question' : 'Final scores'}</span></button>}
-        </div>
-      )}
-      {r && !host && <p>{nameOf(view, view.gameHost)} goes to the next question.</p>}
     </section>
   );
 }
 
+/** The scores. Above the avatars: who has voted, and after that what they voted. */
 function Scores({ view, play }: { view: RoomView; play: CheatView }) {
+  const t = play.turn, r = t?.result;
   return (
-    <ul className="scores">
-      {play.seats.map((s) => { const p = playerOf(view, s.id); return p && <li key={s.id} className={'px sco' + (s.id === view.me ? ' mine' : '') + (s.id === play.turn?.who ? ' turn' : '')}><Avatar look={p.look} bob /><span className="n">{p.name}{s.id === view.me && ' (you)'}</span><span className="pf num">{s.score}</span></li>; })}
+    <ul className={'scores' + (play.phase === 'vote' || r ? ' votes' : '')}>
+      {play.seats.map((s) => {
+        const p = playerOf(view, s.id), vote = r?.votes[s.id], gain = r?.gains[s.id] ?? 0;
+        return p && (
+          <li key={s.id} className={'px sco' + (s.id === view.me ? ' mine' : '') + (s.id === t?.who ? ' turn' : '')}>
+            {play.phase === 'vote' && s.id !== t?.who && <DoneMark done={!!t?.voted.includes(s.id)} yes={`${p.name} has voted`} no={`${p.name} has not voted yet`} />}
+            {vote !== undefined && <span className={'tagv' + (vote === t!.peeked ? ' ok' : '')}>{vote ? 'Peeked' : 'Honest'}</span>}
+            <Avatar look={p.look} bob /><span className="n">{p.name}{s.id === view.me && ' (you)'}</span>{gain > 0 && <span className="pf gain">+{gain}</span>}<span className="pf num">{s.score}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

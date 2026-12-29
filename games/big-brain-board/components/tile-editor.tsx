@@ -17,7 +17,7 @@ export const KINDS: [Kind, string, IconName][] = [
 const HELP: Record<Kind, string> = {
   buzz: 'The first player to buzz gets to answer.',
   first: 'Everyone sees the question at once. Whoever picked the tile answers first. If that is wrong, the buzzers open for everyone else.',
-  all: 'Every player types an answer. Only the game host sees them.',
+  all: 'Every player types an answer. Only the game host sees them. In teams too: every right or wrong answer counts for the team.',
   mc: 'Every player picks one choice. The points are added automatically.',
   color: 'Every player mixes a color. The closest one gets the points automatically.',
   pair: 'One random player per team writes a clue. You check it, then show it to the rest of the team. They have to answer.',

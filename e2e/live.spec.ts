@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { button, direct, host, joinByLink, person, PHONE, shot } from './people';
+import { button, direct, host, joinByLink, menu, person, PHONE, shot } from './people';
 
 test('changing questions during the game, picker first, and a phone with a wrong clock', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -21,7 +21,7 @@ test('changing questions during the game, picker first, and a phone with a wrong
   const first = (await page.locator('.sco.turn .n').textContent())!, picker = first === 'Bean' ? bean : zuzu, other = first === 'Bean' ? zuzu : bean;
 
   // From the list: another text and type for a question nobody has seen.
-  await button(page, 'Edit questions').click();
+  await menu(page, 'Edit questions');
   await shot(page, 'edit-list');
   await page.locator('.edr').nth(1).click();
   await page.locator('#cell-q').fill('What is brand new?');
@@ -53,6 +53,7 @@ test('changing questions during the game, picker first, and a phone with a wrong
   await expect(button(other.page, 'BUZZ!')).toBeEnabled();
 
   // A typo in the open question.
+  await button(page, 'More').click();
   await button(page, 'Edit this question').click();
   await expect(page.getByText('Players are on this question right now')).toBeVisible();
   await page.locator('#cell-q').fill('What is really new?');
@@ -68,12 +69,12 @@ test('changing questions during the game, picker first, and a phone with a wrong
   await button(page, 'Back to board').click();
   await page.setViewportSize(PHONE);
   await shot(page, 'edit-phone-board');
-  const next = (await button(page, 'Next board').boundingBox())!;
+  const next = (await button(page, 'Menu').boundingBox())!;
   expect(next.x + next.width).toBeLessThanOrEqual(PHONE.width);
-  await button(page, 'Edit questions').click();
+  await menu(page, 'Edit questions');
   await shot(page, 'edit-phone-list');
   await button(page, 'Close').click();
-  await button(page, 'End game').click();
+  await menu(page, 'End game');
   await button(page, 'Really end?').click();
   await page.setViewportSize({ width: 1440, height: 1024 });
   await button(page, 'Settings').click();

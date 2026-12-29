@@ -152,9 +152,9 @@ function autoMark(room: Room, p: Play, t: Tile, sides: Side[]) {
     if (kind === 'match') { const [u, v] = q.duo[id]!.map((w) => wordOf(q.words[w] ?? '')); return !!u && u === v; }
     return gap(x, t.hex!) - Math.min(...sides.filter((s) => q.answers[s.id]).map((s) => gap(q.answers[s.id]!, t.hex!))) < 0.0005;
   };
-  for (const { id } of sides) {
+  for (const { id, members } of sides) {
     if (q.marks[id]) continue;
-    const has = !!q.answers[id];
+    const has = kind === 'all' ? members.some((m) => q.answers[m]) : !!q.answers[id];
     if (q.at === 'fin') { if (auto || !has) setMark(room, p, t, id, id, right(id) ? 'r' : 'w', kind === 'color' && right(id)); }
     else if (auto && has && (kind !== 'color' || right(id))) setMark(room, p, t, id, id, right(id) ? 'r' : 'w', kind === 'color');
   }
@@ -335,7 +335,8 @@ export function applyGame(room: Room, quiz: Quiz, raw: unknown, playerId: string
       return done();
     }
     case 'answer': {
-      const s = side();
+      // "Everyone types": each player has their own answer, also in teams.
+      const s = side(), key = kind === 'all' ? playerId : s.id;
       open(true);
       if (kind === 'mc') {
         const i = 'ABCDEF'.indexOf(text);
@@ -346,10 +347,10 @@ export function applyGame(room: Room, quiz: Quiz, raw: unknown, playerId: string
         if (!text) throw new RuleError('Type an answer first.');
         if (kind === 'pair' && !q.given[s.id]) return same;
         if (kind === 'pair' && q.writers[s.id] === playerId && s.members.length > 1) throw new RuleError('No helping! Your team answers now.');
-        if (q.answers[s.id]) { if (q.answers[s.id] === text) return same; throw new RuleError('Your answer is already in.'); }
+        if (q.answers[key]) { if (q.answers[key] === text) return same; throw new RuleError('Your answer is already in.'); }
       }
-      if (q.marks[s.id]) throw new RuleError('Your answer was already marked.');
-      q.answers[s.id] = text;
+      if (q.marks[key] || q.marks[s.id]) throw new RuleError('Your answer was already marked.');
+      q.answers[key] = text;
       return done();
     }
     case 'clue': {
@@ -399,8 +400,11 @@ export function applyGame(room: Room, quiz: Quiz, raw: unknown, playerId: string
     }
     case 'mark': {
       hostOnly();
-      const z = q.buzz.find((b) => 'b' + b.n === a.key), id = z?.id ?? a.key, was = q.marks[a.key];
-      const may = live ? !!z : sides.some((s) => s.id === id) && (q.at === 'fin' && q.shown ? true : kind === 'mc' || kind === 'color' || kind === 'match' ? q.shown && !!q.answers[id] : !!q.answers[id]);
+      const z = q.buzz.find((b) => 'b' + b.n === a.key), was = q.marks[a.key];
+      // Every typed answer gets its own mark, and the points go to the player's side. In the final a side has one bet, so one mark.
+      const each = kind === 'all' && q.at !== 'fin', team = sides.find((s) => (each ? s.members.includes(a.key) : s.id === a.key)), id = z?.id ?? team?.id ?? '';
+      const has = kind === 'all' ? !!team?.members.some((m) => (!each || m === a.key) && q.answers[m]) : !!q.answers[id];
+      const may = live ? !!z : !!team && (q.at === 'fin' && q.shown ? true : kind === 'mc' || kind === 'color' || kind === 'match' ? q.shown && has : has);
       if (!may || (was?.k ?? null) === a.k) return same;
       // A new mark undoes the old one, and a steal that hung on it.
       if (q.stole) { unmark('st1'); unmark('st2'); q.stole = null; }

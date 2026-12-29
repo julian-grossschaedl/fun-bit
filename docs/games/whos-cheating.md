@@ -5,8 +5,8 @@ One player gets a random question and may secretly look at the solution. Everyon
 
 ## One turn
 1. **Answer.** Everyone sees the question. The player in the hot seat may press **Reveal answer** or the space bar. Then they type an answer and lock it in, or say it out loud and lock in an empty field.
-2. **Vote.** The others see the answer and press **Peeked!** or **Honest**. Everyone sees who still has to vote, not how. A vote can be changed until the last one is in.
-3. **Result.** The truth, the right answer, all votes and points. The game host goes on.
+2. **Vote.** The others see the answer and press **Peeked!** or **Honest**. A sign above each avatar in the score bar shows who has voted (check) and who has not (dots), not how. A vote can be changed until the last one is in.
+3. **Result.** The truth and the answer (green = right, red = wrong). The votes stand above the avatars, green if the guess was good, with the new points next to the score. The game host goes on.
 
 The order is random and the same in every round. After the last turn: podium and awards.
 
@@ -19,7 +19,7 @@ The order is random and the same in every round. After the last turn: podium and
 
 **Caught:** they peeked, and more than half of the votes said so. A tie is not caught. Nobody loses points.
 
-Typed answers are compared without capitals, accents, punctuation and a leading the/a/an/der/die/das/ein/eine. The game host can correct right and wrong on the result screen, for example for spoken answers. An empty answer is wrong until then.
+Typed answers are compared without capitals, accents, punctuation and a leading the/a/an/der/die/das/ein/eine. The game host can correct right and wrong: with a button for spoken answers, in the menu for typed ones. An empty answer is wrong until then.
 
 ## Settings (default in bold)
 | Setting | Choices |
@@ -46,8 +46,8 @@ A game needs players x turns questions. None comes twice in a game, and "Play ag
 
 ## Special cases
 - **Time runs out:** what is typed so far counts. Answers may arrive 1.5 seconds late, peeking may not.
-- **Someone does not vote:** "End voting". A missing vote gives nobody points.
-- **The hot seat is away:** "Skip this turn". No points, that turn is lost.
+- **Someone does not vote:** "End voting" in the game host's menu. A missing vote gives nobody points.
+- **The hot seat is away:** "Skip this turn" in the menu. No points, that turn is lost.
 - **Someone leaves:** their turns disappear. In the hot seat, the next turn starts. With fewer than two players the game ends with the scores so far.
 - **Someone joins during a game:** votes at once, and gets one turn for every full round that is left.
 - **The game host changes while "Game host plays too" is off:** the new one stops playing.

@@ -3,6 +3,7 @@
 import type { Player, RoomAction } from '@/core/room/types';
 import type { RoomView } from '@/core/room/view';
 import { Avatar, Icon } from '@/core/ui/pixels';
+import { DoneMark } from '@/core/ui/game-bar';
 import { useSound } from '@/core/ui/sound';
 import { settingValue } from '@/core/game-contract';
 import { bigBrainBoard } from '../../info';
@@ -57,16 +58,22 @@ export function SoundButton({ g }: { g: G }) {
 }
 
 export const canReact = (g: G) => !g.tv && !g.play.isGameHost && !!setting(g.view, 'react');
+export const ReactIcon = ({ k }: { k: number }) => { const r = REACTIONS[k]!; return <svg aria-hidden="true" width="30" height="28" viewBox="0 0 12 11" shapeRendering="crispEdges"><path d={r.d} fill="#2A1248" transform="translate(.4 .4)" /><path d={r.d} fill={r.c} /></svg>; };
 export function Reactions({ g, sound = false }: { g: G; sound?: boolean }) {
   return (
     <div className="reacts" role="group" aria-label="Send a reaction">
-      {REACTIONS.map((r, k) => <button key={r.label} type="button" className="px btn small plain sq rx" aria-label={r.label} onClick={() => g.react(k)}><svg aria-hidden="true" width="30" height="28" viewBox="0 0 12 11" shapeRendering="crispEdges"><path d={r.d} fill={r.c} /></svg></button>)}
+      {REACTIONS.map((r, k) => <button key={r.label} type="button" className="px btn small plain sq rx" aria-label={r.label} onClick={() => g.react(k)}><ReactIcon k={k} /></button>)}
       {sound && <SoundButton g={g} />}
     </div>
   );
 }
 
 export const spinning = (g: G) => g.now < g.play.spinUntil;
+/** Who has answered already, as signs above the avatars. */
+export function WhoIsDone({ g, sides, has }: { g: G; sides: SideView[]; has: string[] }) {
+  return <ul className="wst">{sides.map((s) => <li key={s.id}><DoneMark done={has.includes(s.id)} yes={`${s.name} answered`} no={`Waiting for ${s.name}`} /><Avatars g={g} side={s} still /><span className="n">{s.name}</span></li>)}</ul>;
+}
+
 /** The lit side: hops around while "Who starts?" runs. */
 export function litSide(g: G): string {
   const { sides, turn, spinUntil } = g.play, ids = sides.map((s) => s.id);

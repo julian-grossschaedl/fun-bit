@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { settingValue, type GameInfo } from '../game-contract';
 import { isTeams, startProblem, teamCount, teamIndex } from '../room/room';
 import { MAX_PLAYERS, type Look, type Player, type RoomAction } from '../room/types';
@@ -7,6 +7,7 @@ import type { RoomView } from '../room/view';
 import { KickDialog, LeaveDialog, MoveDialog, SoundDialog, StartDialog } from './dialogs';
 import { Avatar, Icon } from './pixels';
 import { copyText } from './copy';
+import { useDrag } from './drag';
 import { NotEligible, SettingsDialog, type QuizTools } from './settings';
 import { useSound } from './sound';
 
@@ -35,10 +36,10 @@ function useTick(startAt: number | null, skew: number): number | null {
   return startAt === null ? null : Math.min(3, Math.ceil((startAt - (now || startAt - 2400)) / 800));
 }
 
-function PlayerRow({ p, i, view, onKick }: { p: Player; i: number; view: RoomView; onKick: (p: Player) => void }) {
+function PlayerRow({ p, i, view, onKick, onGrab }: { p: Player; i: number; view: RoomView; onKick: (p: Player) => void; onGrab?: (e: PointerEvent<HTMLElement>) => void }) {
   const me = p.id === view.me, canKick = view.me === view.hostId && !me;
   return (
-    <li className={'px pl' + (me ? ' mine' : '') + (canKick ? ' hask' : '')}>
+    <li className={'px pl' + (me ? ' mine' : '') + (canKick ? ' hask' : '') + (onGrab ? ' drag' : '')} onPointerDown={onGrab}>
       <Avatar look={p.look} bob style={{ animationDelay: -i * 0.3 + 's' }} />
       <span className="n">{me ? p.name + ' (you)' : p.name}</span>
       {p.id === view.gameHost && <span className="mc" role="img" aria-label="Game host"><Icon name="mic" /></span>}
@@ -74,6 +75,9 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
   const [kick, setKick] = useState('');
   const sound = useSound(), copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tick = useTick(view.startAt, skew);
+  const grab = useDrag<string>('pp', (id, team) => view.teamOf[id] !== Number(team), (id, team) => {
+    if (view.players.some((p) => p.id === id)) send({ type: 'team', player: id, team: Number(team) });
+  });
 
   const game = games.find((g) => g.id === view.game) ?? games[0]!;
   const me = view.players.find((p) => p.id === view.me), host = view.players.find((p) => p.id === view.hostId);
@@ -92,7 +96,9 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
     clearTimeout(copyTimer.current);
     copyTimer.current = setTimeout(() => setCopied(false), 1800);
   };
-  const rows = (list: Player[]) => list.map((p) => <PlayerRow key={p.id} p={p} i={view.players.indexOf(p)} view={view} onKick={(x) => setKick(x.id)} />);
+  // The host moves everyone, the others only themselves. The game host has no team.
+  const canMove = (p: Player) => teams && p.id !== view.gameHost && (isHost || p === me);
+  const rows = (list: Player[]) => list.map((p) => <PlayerRow key={p.id} p={p} i={view.players.indexOf(p)} view={view} onKick={(x) => setKick(x.id)} onGrab={canMove(p) ? (e) => grab(e, p.id) : undefined} />);
   const joinTeam = (team: number) => send({ type: 'team', player: me.id, team });
   const crew = view.players.filter((p) => p.id !== view.gameHost), noTeam = crew.filter((p) => teamIndex(view.teamOf, p.id, count) === null);
   const copyLabel = `Copy invite link for party ${view.code}`;
@@ -124,9 +130,10 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
             <div className="ph pf"><h2 style={{ font: 'inherit' }}>Players</h2><span>{view.players.length}/{MAX_PLAYERS}</span></div>
             {teams ? (
               <div className="list tlist">
+                {(isHost || !amGameHost) && <p className="draghint">{isHost ? 'Drag players into a team.' : 'Drag yourself into a team.'}</p>}
                 <section className="grp"><div className="gt"><span className="pf">Game host</span></div><ul>{rows(view.players.filter((p) => p.id === view.gameHost))}</ul></section>
                 {game.teamNames.slice(0, count).map((name, i) => (
-                  <section key={name} className={'grp tm' + i}>
+                  <section key={name} className={'grp tm' + i} data-drop={i}>
                     <div className="gt"><span className="pf">{name}</span>
                       {!amGameHost && myTeam !== i && <button type="button" className="px btn small plain" onClick={() => joinTeam(i)}><span>{myTeam === null ? 'Join' : 'Switch'}</span></button>}
                     </div>

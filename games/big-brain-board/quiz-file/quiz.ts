@@ -162,6 +162,15 @@ export function withTile(q: Quiz, w: Where, t: Tile): Quiz {
   return { ...q, boards: q.boards.map((b, i) => (i !== w.board ? b : { ...b, cats: b.cats.map((cat, c) => (c !== w.c ? cat : w.at === 'ex' ? { ...cat, ex: t } : { ...cat, cells: cat.cells.map((x, r) => (r === w.r ? t : x)) })) })) };
 }
 
+/** Two questions of one column trade places. The points stay with the row: the 200 question becomes the 300 question. */
+export function swapTiles(b: Board, c: number, from: number, to: number): Board {
+  const swap = (cells: Tile[]) => {
+    const x = cells[from], y = cells[to];
+    return x && y ? cells.map((t, r) => (r === from ? { ...y, p: x.p } : r === to ? { ...x, p: y.p } : t)) : cells;
+  };
+  return { ...b, cats: b.cats.map((cat, i) => (i === c ? { ...cat, cells: swap(cat.cells) } : cat)) };
+}
+
 /** Every question in the quiz, hidden rows and examples included, changed by `fn`. */
 export function mapTiles(q: Quiz, fn: (t: Tile) => Tile): Quiz {
   return {

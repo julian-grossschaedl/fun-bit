@@ -50,9 +50,15 @@ test("Who's Cheating?: own questions, a silent peek, votes, a reload, and the wi
       await expect(button(rest[0]!.page, 'Honest')).toBeVisible();
     }
     if (i === 0) await shot(rest[0]!.page, 'cheat-vote');
+    // A sign above every voter: dots, then a check.
+    const sign = (p: typeof mochi, text: string) => p.page.getByRole('img', { name: text });
+    await expect(sign(hot, 'has not voted yet')).toHaveCount(2);
     await button(rest[0]!.page, 'Peeked!').click();
+    for (const p of [...all, tv]) { await expect(sign(p, 'has voted')).toHaveCount(1); await expect(sign(p, 'has not voted yet')).toHaveCount(1); }
+    if (i === 0) for (const [p, name] of [[mochi, 'desktop'], [bean, 'phone'], [tv, 'tv']] as const) await shot(p.page, 'cheat-voting-' + name);
     await button(rest[1]!.page, 'Honest').click();
     await expect(mochi.page.locator('.ckt')).toContainText(i % 2 ? 'honest!' : 'peeked!');
+    expect((await mochi.page.locator('.votes .tagv').allTextContents()).sort()).toEqual(['Honest', 'Peeked']);
     if (i === 0) for (const [p, name] of [[mochi, 'desktop'], [bean, 'phone'], [tv, 'tv']] as const) await shot(p.page, 'cheat-result-' + name);
     await button(mochi.page, /Next question|Final scores/).click();
   }

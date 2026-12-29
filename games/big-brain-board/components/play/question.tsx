@@ -9,18 +9,23 @@ import type { Media } from '../../quiz-file/quiz';
 import type { GameAction } from '../../rules/apply';
 import type { QuestionView, SideView } from '../../view/view';
 import { ColorPicker } from '../color-picker';
-import { Avatars, BonusBanner, canReact, hostName, labelOf, nameOf, num, playerOf, Reactions, setting, sideName, sideOf, type G } from './shared';
-import { facts, kindText, markText, rowText, sayText, type Facts } from './texts';
+import { Avatars, BonusBanner, canReact, hostName, labelOf, nameOf, num, playerOf, Reactions, setting, sideName, sideOf, WhoIsDone, type G } from './shared';
+import { facts, kindText, markText, rowText, sayText, type Facts, hasAnswer, seatsOf } from './texts';
 
 const KIND_ICON: Record<QuestionView['kind'], IconName> = { buzz: 'buzz', first: 'mic', all: 'pencil', mc: 'list', color: 'drop', pair: 'people', team: 'bubble', match: 'match' };
 const LETTERS = 'ABCDEF';
 
-type Row = { side: SideView; key: string; order: string; who: string; current: boolean };
+/** `team` = the team of a single player who has their own row. */
+type Row = { side: SideView; key: string; order: string; who: string; current: boolean; team?: string };
 /** Who is listed below the question, and in which order. */
 export function rowsOf(g: G, q: QuestionView, f: Facts): Row[] {
   if (!(q.asked || f.live)) return [];
   if (!q.shown && (q.kind === 'mc' || (q.kind === 'color' && !g.play.isGameHost))) return [];
   let rows: Row[];
+  // "Everyone types" in teams: one row per player. In the final one per team, because a team has one bet.
+  if (q.kind === 'all' && g.teams && q.at !== 'fin') {
+    return seatsOf(g, q).map((side) => ({ side, key: side.id, order: '', who: '', current: false, team: g.play.sides.find((s) => s.members.includes(side.id))!.name })).filter((r) => !g.phone || g.play.sides.find((s) => s.id === g.play.my)?.members.includes(r.key));
+  }
   if (f.live) {
     const start = f.first?.auto ? 1 : 0;
     rows = q.buzz.flatMap((b, i) => {
@@ -42,7 +47,7 @@ export function Chips({ g, q, f, tv = false }: { g: G; q: QuestionView; f: Facts
     <>
       <div className="qtop">
         <span className="px chip pf">{q.cat}</span><span className="px chip pts pf">{points}</span>
-        {!tv && <span className="px chip kind pf"><Icon name={KIND_ICON[q.kind]} /><span>{kindText(g, q, f)}</span></span>}
+        {!tv && g.play.isGameHost && <span className="px chip kind pf"><Icon name={KIND_ICON[q.kind]} /><span>{kindText(g, q, f)}</span></span>}
         {clock && <span className={'px chip clock pf' + (f.seconds! <= 5 ? ' low' : '')} role="timer" aria-label="Seconds left"><Icon name="clock" s={tv ? 3 : 2} /><span>{f.over ? "Time's up!" : f.paused ? `${f.seconds} (paused)` : `${f.seconds} sec`}</span></span>}
       </div>
       {clock && <div className="tbar"><i style={{ width: `${Math.min(100, (f.ms! / (q.limit * 1000)) * 100)}%` }} /></div>}
@@ -119,11 +124,11 @@ export function Options({ g, q, f, tv = false }: { g: G; q: QuestionView; f: Fac
 }
 
 export function RightAnswer({ q }: { q: QuestionView }) {
-  const note = q.shown ? 'The answer is' : 'Only you can see this';
+  const note = q.shown ? 'The answer is' : 'Only you see this';
   if (q.hex) return <div className="px truth" style={{ '--face': q.hex, '--side': q.hex, color: inkOn(q.hex) } as CSSProperties}><span className="tt">{note}</span><strong className="tt pf">{q.hex}</strong></div>;
   // Only a picture or sound as the answer: its preview already says who can see it.
   if (!q.shown && !q.answer && q.answerMedia) return null;
-  return q.answer !== null ? <div className="px ans"><span>{note}</span><strong className="pf">{q.answer || (q.answerMedia ? '' : 'No answer written')}</strong></div> : null;
+  return q.answer !== null ? <div className={'px ans' + (q.shown ? '' : ' own')}><span>{note}</span><strong className="pf">{q.answer || (q.answerMedia ? '' : 'No answer written')}</strong></div> : null;
 }
 
 export function Steal({ g, q, f }: { g: G; q: QuestionView; f: Facts }) {
@@ -151,8 +156,8 @@ export function Judge({ g, q, f, rows, tv = false }: { g: G; q: QuestionView; f:
   };
   return (
     <ul className={'judge' + (tv ? ' tvj' : '')}>
-      {rows.map(({ side: s, key, order, who, current }) => {
-        const m = q.marks[key], right = m?.k === 'r', wrong = m?.k === 'w', has = q.has.includes(s.id), color = q.kind === 'color' ? q.answers[s.id] : undefined;
+      {rows.map(({ side: s, key, order, who, current, team }) => {
+        const m = q.marks[key], right = m?.k === 'r', wrong = m?.k === 'w', has = hasAnswer(q, s), color = q.kind === 'color' ? q.answers[s.id] : undefined;
         const can = host && (q.at === 'fin' && q.shown ? true : q.kind === 'mc' || q.kind === 'color' || q.kind === 'match' ? q.shown && has : f.live || has), [plus, minus] = q.worth[s.id] ?? [0, 0], ex = q.at === 'ex';
         const clue = q.kind === 'pair' && (host || q.shown) ? q.clues[s.id] : undefined;
         return (
@@ -160,7 +165,7 @@ export function Judge({ g, q, f, rows, tv = false }: { g: G; q: QuestionView; f:
             {order && <span className="ord pf">{order}</span>}
             <Avatars g={g} side={s} />
             {color && <span className="dot" style={{ background: color }} />}
-            <span className="jn"><strong>{who ? `${who}, ${s.name}` : labelOf(g, s)}</strong>{clue && <span className="clt">{nameOf(g, q.writers[s.id] ?? '')} wrote: {clue}</span>}<span className="sub">{rowText(g, q, f, s)}</span></span>
+            <span className="jn"><strong>{who ? `${who}, ${s.name}` : team ? `${s.name}, ${team}` : labelOf(g, s)}</strong>{clue && <span className="clt">{nameOf(g, q.writers[s.id] ?? '')} wrote: {clue}</span>}<span className="sub">{rowText(g, q, f, s)}</span></span>
             {!tv && host && q.kind === 'pair' && clue && !q.given.includes(s.id) && !q.shown && <button type="button" className="px btn small yellow" onClick={() => void g.act({ type: 'give', n: q.n, side: s.id })}><span><Icon name="eye" /></span><span>Show to team</span></button>}
             {!tv && can && (
               <>
@@ -287,8 +292,15 @@ export function Question({ g, q, onEdit }: { g: G; q: QuestionView; onEdit: () =
   }, [f.over, answered]);
 
   const seeText = q.text !== null && (host || q.asked) && (!g.phone || f.iWrite);
-  const hints = host ? q.hints : q.hints.slice(0, q.tips), showHints = (q.asked || f.live) && !g.phone && hints.length > 0;
+  const hints = host ? q.hints : q.hints.slice(0, q.tips), showHints = (q.asked || f.live) && !q.shown && !g.phone && hints.length > 0;
   const buzzed = q.buzz.length > q.from, reopen = host && !q.shown && (f.live ? buzzed || f.over : f.over);
+  // Nothing goes on without it: then it is a big button, otherwise it waits behind "More".
+  const stuck = reopen && !f.cur && (f.over || (f.live && !f.anyMay)), [more, setMore] = useState(false);
+  // Everyone answers at once: signs show who is done. The game host gets rows only for what can be marked.
+  const together = f.group && q.asked && !q.shown && !f.over, seats = seatsOf(g, q), ready = (s: SideView) => hasAnswer(q, s) || !!q.marks[s.id] || (q.kind === 'pair' && q.hasClue.includes(s.id) && !q.given.includes(s.id));
+  const list = host ? (together ? rows.filter((r) => ready(r.side)) : rows) : q.shown ? rows : f.live ? rows.filter((r) => q.marks[r.key]) : [];
+  const signs = !together ? [] : host ? seats.filter((s) => !ready(s)) : seats;
+  const again = <button type="button" className="px btn small yellow reo" onClick={() => void g.act({ type: 'reopen', n: q.n, buzz: q.buzz.length })}><span><Icon name="undo" /></span><span>{f.group ? 'Give more time' : f.auto ? 'Open buzzers for everyone' : 'Reopen buzzers for everyone'}</span></button>;
 
   return (
     <Dialog label="Question" className="qover" panel="dlg ask">
@@ -300,15 +312,16 @@ export function Question({ g, q, onEdit }: { g: G; q: QuestionView; onEdit: () =
         {q.kind === 'pair' && f.given && !q.shown && my && <div className="px clue"><span>{nameOf(g, f.writer)} wrote</span><strong className="pf">{q.clues[my]}</strong></div>}
         {g.phone && q.asked && !q.shown && !f.iWrite && <p className="lookq"><Icon name="tv" /><span>The question is on the big screen.</span></p>}
         {q.options && <Options g={g} q={q} f={f} />}
-        {q.kind === 'color' && <RightAnswer q={q} />}
+        <RightAnswer q={q} />
         {showHints && (
           <ol className="hints" aria-live="polite">
             {hints.map((t, i) => {
-              const seen = i < q.tips, next = host && i === q.tips && !q.shown;
+              const seen = i < q.tips, next = host && i === q.tips;
+              // The game host only needs the next hint, or the last one when all are out.
+              if (host && i !== Math.min(q.tips, hints.length - 1)) return null;
               return (
-                <li key={i} className={seen ? 'hint on' : 'hint'}><span className="hn pf">Hint {i + 1}</span><span className="ht">{t}</span>
+                <li key={i} className={seen ? 'hint on' : 'hint'}><span className="hn pf">Hint {i + 1}{host && hints.length > 1 && `/${hints.length}`}</span><span className="ht">{t}</span>
                   {next && <button type="button" className="px btn small yellow" onClick={() => g.step({ type: 'hint', n: q.n, i })}><span><Icon name="bulb" /></span><span>Show hint</span>{step === 'hint' && <Key />}</button>}
-                  {host && !seen && !next && <span className="hs">Hidden</span>}
                   {host && seen && <span className="hs on">Shown</span>}
                 </li>
               );
@@ -316,26 +329,31 @@ export function Question({ g, q, onEdit }: { g: G; q: QuestionView; onEdit: () =
           </ol>
         )}
         {!host && !q.asked && <Waiting g={g} q={q} f={f} />}
-        {q.kind !== 'color' && <RightAnswer q={q} />}
         <AnswerMedia g={g} q={q} />
-        {host && !q.asked && <div className="px warn"><span>{f.live ? `Read it out loud! Players can buzz already, but they only see the question when you show it.${q.limit ? ' That also starts the clock.' : ''}` : 'Players only see "Get ready!" until you show the question.'}</span></div>}
         {say && <p className={'say2 pf' + (f.cur ? ' hot' : '')} role="status">{say}</p>}
         {!host && <PlayerControls key={q.n} g={g} q={q} f={f} draft={draft} />}
         {q.shown && <Steal g={g} q={q} f={f} />}
-        <Judge g={g} q={q} f={f} rows={rows} />
-        {host && !q.shown && !f.over && q.limit > 0 && <button type="button" className="px btn small plain reo" onClick={() => void g.act({ type: 'notime', n: q.n })}><span><Icon name="clock" /></span><span>Remove time limit</span></button>}
-        {host && !q.shown && q.noTime && <p className="notime">No time limit for this question.</p>}
-        {reopen && <button type="button" className="px btn small yellow reo" onClick={() => void g.act({ type: 'reopen', n: q.n, buzz: q.buzz.length })}><span><Icon name="undo" /></span><span>{f.group ? 'Give more time' : f.auto ? 'Open buzzers for everyone' : 'Reopen buzzers for everyone'}</span></button>}
-        {q.shown && canReact(g) && <Reactions g={g} sound />}
+        <Judge g={g} q={q} f={f} rows={list} />
+        {signs.length > 0 && <WhoIsDone g={g} sides={signs} has={q.has} />}
+        {stuck && again}
+        {q.shown && canReact(g) && <Reactions g={g} />}
       </div>
+      {host && more && (
+        <div className="tools" onClick={() => setMore(false)}>
+          <button type="button" className="px btn small plain" aria-label="Edit this question" onClick={onEdit}><span><Icon name="pencil" /></span><span>Edit</span></button>
+          {q.at !== 'ex' && <button type="button" className="px btn small plain" onClick={() => g.step({ type: 'put', n: q.n })}><span><Icon name="back" /></span><span>{q.at === 'fin' ? 'Back to bets' : 'Put it back'}</span></button>}
+          {q.at === 'ex' && !q.shown && <button type="button" className="px btn small plain" onClick={() => g.step({ type: 'close', n: q.n })}><span><Icon name="close" /></span><span>Close example</span></button>}
+          {!q.shown && !f.over && q.limit > 0 && <button type="button" className="px btn small plain" onClick={() => void g.act({ type: 'notime', n: q.n })}><span><Icon name="clock" /></span><span>Remove time limit</span></button>}
+          {!q.asked && f.live && <button type="button" className="px btn small plain" onClick={() => g.step(stepAction(q, 'reveal'))}><span><Icon name="eye" /></span><span>Show answer</span></button>}
+          {reopen && !stuck && again}
+        </div>
+      )}
       {host && (
         <div className="df">
-          <button type="button" className="px btn plain qed" aria-label="Edit this question" onClick={onEdit}><span><Icon name="pencil" /></span><span>Edit</span></button>
-          {q.at !== 'ex' && <button type="button" className="px btn plain" onClick={() => g.step({ type: 'put', n: q.n })}><span>{q.at === 'fin' ? 'Back to bets' : 'Put it back'}</span></button>}
-          {q.at === 'ex' && !q.shown && <button type="button" className="px btn plain" onClick={() => g.step({ type: 'close', n: q.n })}><span>Close example</span></button>}
-          {!q.asked && <button type="button" className="px btn" onClick={() => g.step(stepAction(q, 'show'))}><span><Icon name="eye" /></span><span>Show question</span>{step === 'show' && <Key />}</button>}
-          {(q.asked || f.live) && !q.shown && <button type="button" className="px btn sky" onClick={() => g.step(stepAction(q, 'reveal'))}><span><Icon name="eye" /></span><span>Show answer</span>{step === 'reveal' && <Key />}</button>}
-          {q.shown && <button type="button" className="px btn" disabled={q.at === 'fin' && unmarked} onClick={() => g.step({ type: 'close', n: q.n })}><span>{q.at === 'fin' ? 'See final scores' : 'Back to board'}</span></button>}
+          <button type="button" className={'px btn moreb ' + (more ? 'yellow' : 'plain')} aria-expanded={more} onClick={() => setMore(!more)}><span>More</span></button>
+          {!q.asked && <button type="button" className="px btn mainb" onClick={() => g.step(stepAction(q, 'show'))}><span><Icon name="eye" /></span><span>Show question</span>{step === 'show' && <Key />}</button>}
+          {q.asked && !q.shown && <button type="button" className="px btn sky mainb" onClick={() => g.step(stepAction(q, 'reveal'))}><span><Icon name="eye" /></span><span>Show answer</span>{step === 'reveal' && <Key />}</button>}
+          {q.shown && <button type="button" className="px btn mainb" disabled={q.at === 'fin' && unmarked} onClick={() => g.step({ type: 'close', n: q.n })}><span>{q.at === 'fin' ? 'See final scores' : 'Back to board'}</span></button>}
         </div>
       )}
     </Dialog>

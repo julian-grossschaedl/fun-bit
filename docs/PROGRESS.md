@@ -39,6 +39,9 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
 - **2026-12-29** Quiet sounds for lobby, buttons and game (decision 39, `e2e/sounds.spec.ts`).
 - **2026-12-29** Second game "Who's Cheating?" (decisions 40 to 43): `games/whos-cheating/`, `docs/games/whos-cheating.md`, `e2e/cheating.spec.ts`.
   The lobby can now hold several games, each with its own questions and settings tabs.
+- **2026-12-29** Drag and drop (decisions 44 to 46): players into teams in the lobby, questions within a column in the board maker.
+  Shared helper `core/ui/drag.ts`, browser test `e2e/drag.spec.ts`. Also fixed: a reload right after "Use this quiz" could lock the quiz.
+- **2026-12-29** Calmer game screens (decisions 47 to 50): shared bar and menu (`core/ui/game-bar.tsx`), fewer texts, signs for who has answered or voted.
 
 ## Still to do
 - The Redis tests (`core/storage/redis.test.ts`) are skipped without a Redis database. Run them, and the browser tests, against one.

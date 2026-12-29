@@ -8,7 +8,7 @@
 .ckh .av { width: 56px; height: 70px; }
 .ck p { font-size: 19px; }
 /* The button and the revealed answer look the same from far away. A new color would give the player away. */
-.party .cks { --face: #B9A2FF; --side: #8D70EA; --lip: 9px; width: 100%; max-width: 540px; min-height: 92px; padding: 10px 20px 18px; display: flex; align-items: center; justify-content: center; font-size: 38px; line-height: 1; overflow-wrap: anywhere; }
+.party .cks { --face: #B9A2FF; --side: #8D70EA; --lip: 9px; width: 100%; max-width: 540px; min-height: 92px; padding: 10px 20px 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 38px; line-height: 1; overflow-wrap: anywhere; }
 .ck .typeit { width: 100%; max-width: 660px; }
 .cksaid { --face: #fff; padding: 14px 26px 18px; font-size: 44px; max-width: 100%; overflow-wrap: anywhere; }
 .ckv { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 760px; }
@@ -16,9 +16,19 @@
 .ckt { font-size: clamp(46px, 7cqw, 88px); line-height: .95; animation: pop .3s steps(4); }
 .ckt.yes { color: #C2155C; }
 .ckt.no { color: #12734F; }
-.ckr { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 900px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; text-align: left; }
-.ckr .tagv { padding: 3px 8px; font-size: 15px; font-weight: 800; background: #E9E2F3; color: #4B3E66; }
-.ckr .tagv.ok { background: #4FE3B4; color: #123D31; }
+/* The answer that was given, green or red. */
+.ckl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; font-size: 20px; }
+.cka { --u: 3px; --b: 4px; display: flex; align-items: center; gap: 10px; padding: 9px 18px 11px; max-width: 100%; overflow-wrap: anywhere; }
+.cka.ok { --face: #4FE3B4; }
+.cka.no { --face: #FFB3BF; }
+.cka svg { flex: none; }
+/* Above the avatars: has voted or not, then the vote itself. */
+.scores.votes { padding-top: 16px; }
+.votes .dmk, .votes .tagv { position: absolute; top: -15px; left: 19px; z-index: 3; }
+.votes .tagv { left: 12px; padding: 2px 8px; border: 3px solid #2A1248; font-size: 14px; font-weight: 800; line-height: 1.2; background: #FFB3BF; color: #2A1248; }
+.votes .tagv.ok { background: #4FE3B4; }
+.gain { font-size: 26px; color: #12734F; }
+.ck .asking.past { font-size: 34px; }
 .ckb { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .ckq { display: flex; flex-direction: column; gap: 12px; }
 .ckq h3 { font-size: 29px; }
@@ -31,11 +41,23 @@
 .tvv .ckh .av { width: calc(var(--t) * 110); height: calc(var(--t) * 137); }
 .tvv .cksaid { font-size: calc(var(--t) * 80); }
 .tvv .ckt { font-size: calc(var(--t) * 130); }
-.tvv .ckr { max-width: none; }
+.tvv .ck .asking.past { font-size: calc(var(--t) * 64); }
+.tvv .ckl { font-size: calc(var(--t) * 44); }
+.tvv .gain { font-size: calc(var(--t) * 44); }
+.tvv .votes .dmk { transform: scale(1.4); transform-origin: 0 100%; }
+.tvv .votes .tagv { font-size: calc(var(--t) * 28); top: -20px; }
 @container (max-width: 860px) {
   .ck { padding: 16px 14px 28px; gap: 12px; }
   .ck .asking { font-size: 38px; }
   .cksaid { font-size: 34px; }
+  .ck .asking.past { font-size: 28px; }
+  /* Avatar first, so there is nothing between it and its sign. */
+  .party .scores.votes { padding-top: 22px; }
+  .votes .n { order: 5; }
+  .votes .dmk { left: 5px; }
+  .votes .tagv { left: 5px; font-size: 13px; padding: 1px 6px; }
+  .gain { font-size: 21px; margin-left: auto; }
+  .gain + .num { margin-left: 0; }
   .ckv { gap: 10px; }
   .ckv .btn { padding-left: 8px !important; padding-right: 8px !important; }
 }

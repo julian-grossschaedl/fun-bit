@@ -5,16 +5,17 @@ import { CloseButton, Dialog } from '@/core/ui/dialogs';
 import { Avatar, Icon } from '@/core/ui/pixels';
 import { bigBrainBoard } from '../../info';
 import type { PlayView, SideView } from '../../view/view';
-import { Avatars, canReact, hostName, labelOf, num, numClass, playerOf, Reactions, setting, sideName, teamClass, type G } from './shared';
+import { Avatars, canReact, hostName, labelOf, num, numClass, playerOf, Reactions, setting, sideName, teamClass, WhoIsDone, type G } from './shared';
 
 type Bet = NonNullable<PlayView['bet']>;
 
 export function BetList({ g, bet, tv = false }: { g: G; bet: Bet; tv?: boolean }) {
+  if (!tv) return g.phone ? null : <WhoIsDone g={g} sides={g.play.sides} has={bet.has} />;
   return (
-    <ul className={'judge ' + (tv ? 'tvj' : 'blst')}>
-      {g.play.sides.filter((s) => !g.phone || s.id === g.play.my).map((s) => {
+    <ul className={'judge tvj'}>
+      {g.play.sides.map((s) => {
         const has = bet.has.includes(s.id);
-        return <li key={s.id} className={'px jd' + (has ? ' r' : '')}><Avatars g={g} side={s} /><span className="jn"><strong>{labelOf(g, s)}</strong><span className="sub">{has ? 'Bet is in' : 'Still thinking...'}</span></span>{has && <span className="oi"><Icon name="check" s={tv ? 3 : 2} /></span>}</li>;
+        return <li key={s.id} className={'px jd' + (has ? ' r' : '')}><Avatars g={g} side={s} /><span className="jn"><strong>{labelOf(g, s)}</strong><span className="sub">{has ? 'Bet is in' : 'Still thinking...'}</span></span>{has && <span className="oi"><Icon name="check" s={3} /></span>}</li>;
       })}
     </ul>
   );

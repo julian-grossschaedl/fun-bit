@@ -81,3 +81,46 @@ body { margin: 0; background: #3F8DFB; }
   .party .ph2 .ma .btn { font-size: 20px; padding-left: 4px !important; padding-right: 4px !important; }
   .party .ph2 .ma .fixb { flex: 0 0 42px; width: 42px; }
 }
+
+/* Drag and drop (drag.ts, decisions 44 and 45): players into teams, questions within a column. */
+.party .drag { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.party[data-drag], .party[data-drag] * { cursor: grabbing !important; }
+.party .dragwrap { display: contents !important; }
+.party .dragwrap .dragged { position: absolute; z-index: 95; margin: 0; max-height: none; list-style: none; pointer-events: none; rotate: 2deg; opacity: .95; filter: drop-shadow(0 8px 0 rgba(34, 12, 92, .35)); }
+.party [data-dragging] { opacity: .35; }
+.party .grp[data-over] { outline: 4px dashed #7A3CF0; outline-offset: 3px; background: #F1E4FF; }
+.party[data-drag] .grp[data-drop] { min-height: 100px; }
+.party .tile[data-over] { --ink: #E8347F; --b: 7px; }
+.draghint { font-size: 14px; color: #65557F; }
+
+/* The bar and menu of a running game (game-bar.tsx, decision 47). */
+.gbar { flex-wrap: nowrap !important; }
+.gba { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; }
+.party .over .menud { max-width: 420px; }
+.menul { display: grid; gap: 8px; }
+.party .menul .btn { width: 100%; justify-content: flex-start; }
+
+/* Who is done: a sign above the avatar. */
+.dmk { display: flex; align-items: center; justify-content: center; gap: 3px; width: 34px; height: 26px; flex: none; border: 3px solid #2A1248; background: #E9E2F3; color: #123D31; }
+.dmk.ok { background: #4FE3B4; animation: pop .3s steps(4); }
+.dmk svg { width: 17px; height: auto; }
+.dmk i { width: 4px; height: 4px; background: #75658F; animation: blink 1.2s steps(1) infinite; }
+.dmk i:nth-child(2) { animation-delay: .2s; }
+.dmk i:nth-child(3) { animation-delay: .4s; }
+.wst { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
+.wst li { display: flex; flex-direction: column; align-items: center; gap: 0; font-size: 14px; max-width: 130px; }
+.wst .av { width: 38px; height: 48px; }
+.wst .n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The game host's question window: answer and hint in one line each, the rest behind "More". */
+.ans.own { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 14px; padding: 8px 16px 12px; }
+.ans.own strong { font-size: 34px; line-height: 1; }
+.tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; }
+.party .ask .df { justify-content: space-between; }
+.party .ask .df .moreb { flex: 0 0 auto; }
+.ask .df .mainb { margin-left: auto; }
+@container (max-width: 860px) {
+  .kb, .spc { display: none; }
+  .ask .df .mainb { flex: 1 1 auto; margin-left: 0; }
+  .ans.own strong { font-size: 28px; }
+}
