@@ -133,7 +133,6 @@ body { margin: 0; background: #3F8DFB; }
 /* The page is built in English. Someone with German sees it only once it is translated. */
 html[data-wait] body { visibility: hidden; }
 .langs { display: flex; justify-content: flex-end; padding: 12px 16px 0; position: relative; z-index: 2; }
-.dh > .seg { flex: none; margin-left: auto; }
 
 /* Three games fill a row, so the sign below them is a flat one and nobody has to scroll. */
 @container (min-width: 861px) {
@@ -141,3 +140,12 @@ html[data-wait] body { visibility: hidden; }
   .soonb img { width: 170px; height: 78px; min-height: 0; flex: none; }
   .soonb strong { margin-top: 0; }
 }
+
+/* Team names can be changed by everyone (decision 65). */
+.gt .tnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt .ren { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: auto; padding: 0; border: 0; background: none; color: #2A1248; cursor: pointer; }
+.gt .ren:hover { background: rgba(255, 255, 255, .5); }
+.tmn form { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.tmn h2 { font-size: 44px; }
+.tmn p { font-size: 17px; }
+.tmn .df .btn { flex: 1; }

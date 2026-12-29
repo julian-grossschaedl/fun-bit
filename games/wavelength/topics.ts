@@ -14,3 +14,27 @@ const LIST: [en: string, de: string][] = [
   ['Place for a first date', 'Ort fürs erste Date'], ['Item for a desert island', 'Gegenstand für die einsame Insel'], ['Party snack', 'Partysnack'], ['Vacation activity', 'Aktivität im Urlaub'], ['Tool', 'Werkzeug'], ['Thing kids love', 'Was Kinder lieben'],
 ];
 export const TOPICS: Topic[] = LIST.map(([en, de]) => ({ en, de }));
+
+export const MAX_TOPICS = 300;
+export const MAX_TOPIC = 40;
+export const MAX_TOPICS_TEXT = 20_000;
+
+/** What a party plays with. Nothing stored = the topics above. */
+export type TopicList = { topics: Topic[] };
+export const topicsOf = (content: unknown): Topic[] => (content as TopicList | null)?.topics ?? TOPICS;
+
+/** The host's own topics, one per line. A line that is one of ours keeps both languages. Never throws: bad lines are reported and skipped. */
+export function parseTopics(input: string): { topics: Topic[]; problems: string[] } {
+  const topics: Topic[] = [], problems: string[] = [], seen = new Set<string>();
+  input.slice(0, MAX_TOPICS_TEXT).replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).forEach((raw, i) => {
+    const text = raw.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim(), key = text.toLowerCase(), where = `Line ${i + 1}`;
+    if (!text) return;
+    if (text.length > MAX_TOPIC) return void problems.push(`${where}: topic is longer than ${MAX_TOPIC} letters.`);
+    const topic = TOPICS.find((x) => x.en.toLowerCase() === key || x.de.toLowerCase() === key) ?? { en: text, de: text }, id = topic.en.toLowerCase();
+    if (seen.has(id)) return void problems.push(`${where}: this topic is already in the list.`);
+    if (topics.length >= MAX_TOPICS) return void problems.push(`${where}: only ${MAX_TOPICS} topics fit.`);
+    seen.add(id);
+    topics.push(topic);
+  });
+  return { topics, problems };
+}

@@ -1,11 +1,12 @@
 'use client';
 import { t } from '../i18n/lang';
 import type { GameInfo } from '../game-contract';
-import { isTeams, outsider, teamCount, teamIndex } from '../room/room';
+import { isTeams, outsider, teamCount, teamIndex, teamNames } from '../room/room';
 import { MAX_PLAYERS } from '../room/types';
 import type { RoomView } from '../room/view';
 import { LangSwitch } from './dialogs';
 import { Avatar, Icon } from './pixels';
+import { teamLabel } from './team-name';
 
 /** The lobby on the big screen: the code and who is here. The TV is not a player. */
 export function TvLobby({ view, game }: { view: RoomView; game: GameInfo }) {
@@ -23,7 +24,7 @@ export function TvLobby({ view, game }: { view: RoomView; game: GameInfo }) {
               return (
                 <li key={p.id} className={'px tvp' + (team === null ? '' : ' tm' + team)}>
                   <Avatar look={p.look} bob style={{ animationDelay: -i * 0.3 + 's' }} />
-                  <span className="jn"><strong>{p.name}</strong><span className="sub">{isGameHost ? t('Game host') : !teams ? (p.ready ? t('Ready') : t('Not ready')) : team === null ? t('No team yet') : t(game.teamNames[team] ?? '')}</span></span>
+                  <span className="jn"><strong>{p.name}</strong><span className="sub">{isGameHost ? t('Game host') : !teams ? (p.ready ? t('Ready') : t('Not ready')) : team === null ? t('No team yet') : teamLabel(game, teamNames(view, game)[team] ?? '')}</span></span>
                   {!isGameHost && p.ready && <span className="oi"><Icon name="check" s={3} /></span>}
                 </li>
               );

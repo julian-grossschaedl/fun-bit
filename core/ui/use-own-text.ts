@@ -1,17 +1,17 @@
 'use client';
-// The host's questions: saved as text in this browser, and sent to the room after every change.
+// Questions or topics the host writes as text: saved in this browser, and sent to the room after every change.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { lang, t, useLang } from '@/core/i18n/lang';
 import { sendQuiz } from '@/core/realtime/client';
 import type { RoomView } from '@/core/room/view';
 
-const KEY = 'funbit-cheat-questions';
-const load = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
+const load = (key: string) => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
 
-export type Questions = ReturnType<typeof useQuestions>;
+export type OwnText = ReturnType<typeof useOwnText>;
 
-export function useQuestions(code: string, view: RoomView, active: boolean) {
-  const [text, setText] = useState(load);
+/** `game` = whose text this is, `key` = where the browser keeps it. */
+export function useOwnText(code: string, view: RoomView, game: string, key: string) {
+  const active = view.game === game, [text, setText] = useState(() => load(key));
   const [error, setError] = useState('');
   const latest = useRef(text), dirty = useRef(false), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const mayStart = active && view.me === view.hostId && view.isStock;
@@ -21,11 +21,11 @@ export function useQuestions(code: string, view: RoomView, active: boolean) {
     // Only after a change on this device: the room may use questions of someone else.
     if (!dirty.current) return;
     dirty.current = false;
-    const res = await sendQuiz(code, { text: latest.current, lang: lang() });
+    const res = await sendQuiz(code, { game, text: latest.current, lang: lang() });
     if (!res.ok) { dirty.current = true; setError(t(res.error)); }
-  }, [code]);
+  }, [code, game]);
 
-  // A new party starts with the questions used last.
+  // A new party starts with the text used last.
   useEffect(() => { if (mayStart && latest.current.trim()) { dirty.current = true; void publish(); } }, [mayStart, publish]);
   // Without own questions the examples follow the language of the host.
   const language = useLang(), { id } = view.content;
@@ -43,7 +43,7 @@ export function useQuestions(code: string, view: RoomView, active: boolean) {
       latest.current = next;
       dirty.current = true;
       setText(next);
-      try { localStorage.setItem(KEY, next); } catch { /* private mode: only for this visit */ }
+      try { localStorage.setItem(key, next); } catch { /* private mode: only for this visit */ }
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void publish(), 800);
     },

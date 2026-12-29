@@ -57,6 +57,12 @@ export const isTeams = (settings: Settings, game: GameInfo) => !!game.allTeams |
 export const outsider = (room: Pick<Room, 'players' | 'settings' | 'hostId'>, game: GameInfo) => (game.allTeams ? '' : gameHostId(room));
 export const teamCount = (settings: Settings, game: GameInfo) => Number(settingValue(game, settings, 'teams'));
 
+/** The name of every team this game can have: the one people chose, or the one from the game. */
+export const teamNames = (room: Pick<Room, 'teamNames'>, game: GameInfo) => game.teamNames.map((name, i) => room.teamNames?.[i] ?? name);
+/** Two teams with one name would be hard to tell apart. */
+export const teamNameTaken = (room: Pick<Room, 'teamNames'>, game: GameInfo, team: number, name: string) =>
+  teamNames(room, game).some((x, i) => i !== team && x.toLowerCase() === name.trim().toLowerCase());
+
 /** Team index of a player, or null. Teams that no longer exist do not count. */
 export function teamIndex(teamOf: Record<string, number>, id: string, count: number): number | null {
   const t = teamOf[id];
@@ -194,6 +200,14 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
         if (action.player === outsider(room, game)) throw new RuleError('The game host has no team.');
         if (action.team >= teamCount(room.settings, game)) throw new RuleError('That team does not exist.');
         return { ...room, teamOf: { ...room.teamOf, [action.player]: action.team } };
+      case 'nameTeam': { // everyone may, for every team
+        teamsOnly();
+        if (action.team >= teamCount(room.settings, game)) throw new RuleError('That team does not exist.');
+        const { [action.team]: old, ...rest } = room.teamNames ?? {}, name = action.name || game.teamNames[action.team]!;
+        if (teamNameTaken(room, game, action.team, name)) throw new RuleError('Another team has that name already.');
+        if (name === (old ?? game.teamNames[action.team])) return room;
+        return { ...room, teamNames: name === game.teamNames[action.team] ? rest : { ...rest, [action.team]: name } };
+      }
       case 'shuffle': {
         hostOnly();
         teamsOnly();

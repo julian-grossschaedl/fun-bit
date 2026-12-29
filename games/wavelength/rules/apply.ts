@@ -3,12 +3,11 @@
 // Races: every action says which turn the player was looking at. When that is over, the action is ignored.
 import { gameHostId, shuffled } from '@/core/room/room';
 import { RuleError, type Room } from '@/core/room/types';
-import { TOPICS } from '../topics';
+import type { Topic } from '../topics';
 import { clueProblem, get, MAX_CLUE, pointsFor, teamsOf, TOP, type Turn, type WavePlay } from './play';
 
 export type WaveAction =
   // The clue giver
-  | { type: 'swap'; n: number }
   | { type: 'clue'; n: number; text: string }
   // The rest of the team
   | { type: 'pick'; n: number; pick: number }
@@ -27,7 +26,7 @@ export function parseWaveAction(x: unknown): WaveAction | null {
   const a = x as Record<string, unknown>, { type, n } = a;
   if (typeof n !== 'number' || !Number.isInteger(n)) return null;
   switch (type) {
-    case 'swap': case 'next': case 'skip': case 'again': case 'time': return { type, n };
+    case 'next': case 'skip': case 'again': case 'time': return { type, n };
     case 'clue': return typeof a.text === 'string' ? { type, n, text: a.text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, MAX_CLUE) } : null;
     case 'pick': case 'lock': return typeof a.pick === 'number' && Number.isInteger(a.pick) && a.pick >= 0 && a.pick <= TOP ? { type, n, pick: a.pick } : null;
     default: return null;
@@ -36,32 +35,35 @@ export function parseWaveAction(x: unknown): WaveAction | null {
 
 const limit = (room: Room, now: number) => { const s = Number(get(room, 'time')); return s ? now + s * 1000 : null; };
 
-function topic(p: WavePlay, rng: () => number): number {
-  if (!p.deck.length) p.deck = shuffled(TOPICS.map((_, i) => i).filter((i) => i !== p.turn?.topic), rng);
-  return p.deck.shift()!;
+function topic(p: WavePlay, topics: Topic[], rng: () => number): number {
+  if (!p.deck.length) p.deck = shuffled(topics.map((_, i) => i).filter((i) => i !== p.turn?.topic), rng);
+  return p.deck.shift() ?? 0; // a list with a single topic
 }
 
 /** The next team, in order. Teams of one have to wait until somebody joins them. Changes `p`, which must be a copy. */
-function nextTurn(room: Room, p: WavePlay, now: number, rng: () => number) {
+function nextTurn(room: Room, p: WavePlay, topics: Topic[], now: number, rng: () => number) {
   const rounds = Number(get(room, 'rounds')), had = (t: number) => p.had[t] ?? 0;
-  const [next] = teamsOf(room).filter((t) => t.members.length > 1 && had(t.team) < rounds).sort((a, b) => had(a.team) - had(b.team) || a.team - b.team);
+  const goal = Number(get(room, 'goal')), teams = teamsOf(room), able = teams.filter((t) => t.members.length > 1);
+  // With a goal the round is finished first, so every team had the same number of turns.
+  const won = goal > 0 && teams.some((t) => (p.scores[t.team] ?? 0) >= goal) && able.every((t) => had(t.team) === had(able[0]!.team));
+  const [next] = able.filter((t) => (goal ? !won : had(t.team) < rounds)).sort((a, b) => had(a.team) - had(b.team) || a.team - b.team);
   if (!next) { p.phase = 'done'; p.turn = null; return; }
   p.had[next.team] = had(next.team) + 1;
   p.n++;
-  p.turn = deal(room, p, next.team, next.members, now, rng);
+  p.turn = deal(room, p, topics, next.team, next.members, now, rng);
   p.phase = 'clue';
 }
 
 /** A new number and topic for whoever of the team gave the fewest clues. */
-function deal(room: Room, p: WavePlay, team: number, members: string[], now: number, rng: () => number): Turn {
+function deal(room: Room, p: WavePlay, topics: Topic[], team: number, members: string[], now: number, rng: () => number): Turn {
   const giver = members.slice().sort((a, b) => (p.gave[a] ?? 0) - (p.gave[b] ?? 0))[0]!;
   p.gave[giver] = (p.gave[giver] ?? 0) + 1;
-  return { n: p.n, team, giver, target: Math.floor(rng() * (TOP + 1)), topic: topic(p, rng), swapped: false, clue: '', pick: null, by: '', until: limit(room, now), points: 0 };
+  return { n: p.n, team, giver, target: Math.floor(rng() * (TOP + 1)), topic: topic(p, topics, rng), clue: '', pick: null, by: '', until: limit(room, now), points: 0 };
 }
 
-export function newWave(room: Room, rng: () => number): WavePlay {
+export function newWave(room: Room, topics: Topic[], rng: () => number): WavePlay {
   const p: WavePlay = { phase: 'clue', n: 0, turn: null, had: {}, scores: {}, hits: {}, gave: {}, deck: [] };
-  nextTurn(room, p, room.startAt ?? 0, rng);
+  nextTurn(room, p, topics, room.startAt ?? 0, rng);
   return p;
 }
 
@@ -73,7 +75,7 @@ function finish(p: WavePlay, t: Turn) {
   if (t.pick === t.target) p.hits[t.team] = (p.hits[t.team] ?? 0) + 1;
 }
 
-export function applyWave(room: Room, x: unknown, playerId: string, now: number, rng: () => number): { play: WavePlay } {
+export function applyWave(room: Room, topics: Topic[], x: unknown, playerId: string, now: number, rng: () => number): { play: WavePlay } {
   const old = room.play as WavePlay, same = { play: old }, a = parseWaveAction(x);
   if (!a) throw new RuleError('That did not work.');
   if (a.n !== old.n) return same;
@@ -85,7 +87,7 @@ export function applyWave(room: Room, x: unknown, playerId: string, now: number,
     if (p.phase !== 'done') return same;
     // The number of turns keeps counting, so a late press from the old game never fits. Used topics stay out.
     Object.assign(p, { had: {}, scores: {}, hits: {} });
-    nextTurn(room, p, now, rng);
+    nextTurn(room, p, topics, now, rng);
     if (p.phase === 'done') throw new RuleError('You need more players.');
     return done;
   }
@@ -95,12 +97,6 @@ export function applyWave(room: Room, x: unknown, playerId: string, now: number,
   if ((p.phase === 'clue' || p.phase === 'guess') && t.until !== null && now >= t.until + GRACE_MS) { finish(p, t); return done; }
 
   switch (a.type) {
-    case 'swap':
-      if (t.giver !== playerId) throw new RuleError('It is not your turn.');
-      if (p.phase !== 'clue' || t.swapped) return same;
-      t.topic = topic(p, rng);
-      t.swapped = true;
-      return done;
     case 'clue': {
       if (t.giver !== playerId) throw new RuleError('It is not your turn.');
       if (p.phase !== 'clue') return same;
@@ -130,7 +126,7 @@ export function applyWave(room: Room, x: unknown, playerId: string, now: number,
     case 'next': case 'skip':
       hostOnly();
       if ((a.type === 'next') !== (p.phase === 'result')) return same;
-      nextTurn(room, p, now, rng);
+      nextTurn(room, p, topics, now, rng);
       return done;
     case 'time':
       return same;
@@ -138,13 +134,13 @@ export function applyWave(room: Room, x: unknown, playerId: string, now: number,
 }
 
 /** Someone joined, left, or handed over the crown. The lobby has given newcomers a team already. */
-export function waveMembers(after: Room, now: number, rng: () => number): WavePlay {
+export function waveMembers(after: Room, topics: Topic[], now: number, rng: () => number): WavePlay {
   const p = structuredClone(after.play as WavePlay), t = p.turn;
   if (!t || p.phase === 'result' || p.phase === 'done') return p;
   const members = teamsOf(after).find((s) => s.team === t.team)?.members ?? [];
   // Nobody is left to give or to guess: on to the next team.
-  if (members.length < (members.includes(t.giver) || p.phase === 'clue' ? 2 : 1)) nextTurn(after, p, now, rng);
+  if (members.length < (members.includes(t.giver) || p.phase === 'clue' ? 2 : 1)) nextTurn(after, p, topics, now, rng);
   // The clue giver is gone before the clue: someone else, with a new number. Same turn, so nothing is lost.
-  else if (p.phase === 'clue' && !members.includes(t.giver)) { p.n++; p.turn = deal(after, p, t.team, members, now, rng); }
+  else if (p.phase === 'clue' && !members.includes(t.giver)) { p.n++; p.turn = deal(after, p, topics, t.team, members, now, rng); }
   return p;
 }

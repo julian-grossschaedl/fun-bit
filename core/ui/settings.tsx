@@ -6,7 +6,7 @@ import { settingValue, type ContentInfo, type GameInfo, type SettingDef } from '
 import { boardsText, isTeams } from '../room/room';
 import type { RoomAction } from '../room/types';
 import type { RoomView } from '../room/view';
-import { CloseButton, Dialog, LangSwitch, Switch } from './dialogs';
+import { CloseButton, Dialog, Switch } from './dialogs';
 import type { IconName } from './icon-data';
 import { Avatar, Icon } from './pixels';
 
@@ -33,6 +33,8 @@ export function NotEligible({ view, game, send }: { view: RoomView; game: GameIn
 export type QuizTools = {
   /** Replaces the quiz row, for games that have something else than boards. */
   panel?: ReactNode;
+  /** Another name for the tab. */
+  tab?: string;
   /** False when the quiz sits on another player's device. */
   canEdit: boolean;
   dirty: boolean;
@@ -52,12 +54,11 @@ export function SettingsDialog({ view, game, send, quiz, onClose }: { view: Room
       <div className="dh">
         <div className="shot dth"><img src={game.art} alt="" /></div>
         <div className="dt"><h2 className="pf">{t(game.title)}</h2><p>{t('Settings')}</p></div>
-        <LangSwitch />
         <CloseButton label={t('Close settings')} onClick={onClose} />
       </div>
       <div className="stabs" role="group" aria-label={t('Settings groups')}>
         {TABS.filter(([key]) => (key === 'quiz' && quiz) || game.settings.some((d) => d.tab === key)).map(([key, label, icon]) => (
-          <button key={key} type="button" className={'px btn small stab ' + (key === tab ? 'yellow' : 'plain')} aria-pressed={key === tab} onClick={() => setTab(key)}><Icon name={icon} /><span>{t(label)}</span></button>
+          <button key={key} type="button" className={'px btn small stab ' + (key === tab ? 'yellow' : 'plain')} aria-pressed={key === tab} onClick={() => setTab(key)}><Icon name={icon} /><span>{t((key === 'quiz' && quiz?.tab) || label)}</span></button>
         ))}
       </div>
       <div className="dbody setb">

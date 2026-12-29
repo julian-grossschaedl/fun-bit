@@ -45,6 +45,7 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
 - **2026-12-29** Big Brain Board: warnings, one mark per team in "Everyone types", exact answers, "Open it" (decisions 51 to 55).
 - **2026-12-29** Third game "Wavelength" (decisions 56 and 57): `games/wavelength/`, `docs/games/wavelength.md`, `e2e/wavelength.spec.ts`.
 - **2026-12-29** The whole website in German (decisions 58 to 60): `core/i18n/`, a `de.ts` per game, `app/words.test.ts`, `e2e/german.spec.ts`.
+- **2026-12-29** Wavelength: points goal, own topics, a shared slider, teams left and right (decisions 61 to 64). Team names can be changed, and the language left the settings (decisions 65 and 66).
 
 ## Still to do
 - The Redis tests (`core/storage/redis.test.ts`) are skipped without a Redis database. Run them, and the browser tests, against one.

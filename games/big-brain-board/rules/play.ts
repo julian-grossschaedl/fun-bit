@@ -1,6 +1,6 @@
 // The state of a running game and small helpers. Pure, no clock and no randomness of its own.
 import { settingValue } from '@/core/game-contract';
-import { gameHostId, isTeams, teamCount, teamIndex } from '@/core/room/room';
+import { gameHostId, isTeams, teamCount, teamIndex, teamNames } from '@/core/room/room';
 import type { Room } from '@/core/room/types';
 import { bigBrainBoard } from '../info';
 import { isLive, kindOf, needsTeams, written, type Board, type Quiz, type Tile } from '../quiz-file/quiz';
@@ -67,7 +67,7 @@ export function sidesOf(room: Room): Side[] {
   const host = gameHostId(room), crew = room.players.filter((p) => p.id !== host);
   if (!isTeams(room.settings, bigBrainBoard)) return crew.map((p) => ({ id: p.id, name: p.name, team: null, members: [p.id] }));
   const count = teamCount(room.settings, bigBrainBoard);
-  return bigBrainBoard.teamNames.slice(0, count)
+  return teamNames(room, bigBrainBoard).slice(0, count)
     .map((name, i) => ({ id: 't' + i, name, team: i, members: crew.filter((p) => teamIndex(room.teamOf, p.id, count) === i).map((p) => p.id) }))
     .filter((s) => s.members.length);
 }

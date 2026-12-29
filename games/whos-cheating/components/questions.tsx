@@ -6,9 +6,9 @@ import type { RoomView } from '@/core/room/view';
 import { Icon } from '@/core/ui/pixels';
 import { EXAMPLES, EXAMPLES_DE } from '../questions/examples';
 import { MAX_TEXT, parseQuestions } from '../questions/parse';
-import type { Questions } from './use-questions';
+import type { OwnText } from '@/core/ui/use-own-text';
 
-export function QuestionsPanel({ questions, view }: { questions: Questions; view: RoomView }) {
+export function QuestionsPanel({ questions, view }: { questions: OwnText; view: RoomView }) {
   const { text, edit, publish, say } = questions, file = useRef<HTMLInputElement>(null);
   const { questions: good, problems } = useMemo(() => parseQuestions(text), [text]), empty = !text.trim(), examples = lang() === 'de' ? EXAMPLES_DE : EXAMPLES;
   // Do not wait for the last letters when the settings are closed.

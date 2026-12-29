@@ -1,6 +1,6 @@
 // The state of a running game and small helpers. Pure, no clock and no randomness of its own.
 import { settingValue } from '@/core/game-contract';
-import { teamCount, teamIndex } from '@/core/room/room';
+import { teamCount, teamIndex, teamNames } from '@/core/room/room';
 import type { Room } from '@/core/room/types';
 import { wavelength } from '../info';
 
@@ -17,8 +17,6 @@ export type Turn = {
   giver: string;
   /** The secret number, 0 to 10, and which topic of the list. */
   target: number; topic: number;
-  /** The clue giver may ask for another topic once. */
-  swapped: boolean;
   clue: string;
   /** What the team points at right now, and who chose it last. */
   pick: number | null; by: string;
@@ -43,7 +41,7 @@ export type Team = { team: number; name: string; members: string[] };
 /** Every team with somebody on it. */
 export function teamsOf(room: Room): Team[] {
   const count = teamCount(room.settings, wavelength);
-  return wavelength.teamNames.slice(0, count).map((name, team) => ({ team, name, members: room.players.filter((p) => teamIndex(room.teamOf, p.id, count) === team).map((p) => p.id) })).filter((x) => x.members.length);
+  return teamNames(room, wavelength).slice(0, count).map((name, team) => ({ team, name, members: room.players.filter((p) => teamIndex(room.teamOf, p.id, count) === team).map((p) => p.id) })).filter((x) => x.members.length);
 }
 
 const NUMBERS = new Set('zero one two three four five six seven eight nine ten null eins ein zwei drei vier fünf sechs sieben acht neun zehn'.split(' '));

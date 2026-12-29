@@ -1,12 +1,13 @@
 'use client';
 // The pop-ups of the lobby: sound, kick, leave, move players, countdown.
 import { LANGS, setLang, t, useLang } from '../i18n/lang';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameInfo } from '../game-contract';
-import { outsider, teamCount, teamIndex } from '../room/room';
-import type { Player, RoomAction } from '../room/types';
+import { outsider, teamCount, teamIndex, teamNames, teamNameTaken } from '../room/room';
+import { TEAM_NAME_MAX, type Player, type RoomAction } from '../room/types';
 import type { RoomView } from '../room/view';
 import { Avatar, Icon } from './pixels';
+import { teamLabel } from './team-name';
 import { play, setSound, useSound, type SoundKind } from './sound';
 
 export function Dialog({ label, className = '', panel = '', onClose, children }: { label: string; className?: string; panel?: string; onClose?: () => void; children: ReactNode }) {
@@ -48,7 +49,8 @@ export function LangSwitch() {
     </div>
   );
 }
-/** The button for the settings of this device: sound and language. */
+
+/** The button for the settings of this device: the sound. */
 export function OwnSettingsButton({ onClick }: { onClick: () => void }) {
   const s = useSound();
   return <button type="button" className="px btn small plain sq mute" aria-label={t('Your settings')} title={t('Your settings')} onClick={onClick}><span><Icon name={s.mute || !s.vol ? 'soundOff' : 'gear'} /></span></button>;
@@ -67,7 +69,6 @@ export function SoundDialog({ onClose }: { onClose: () => void }) {
     <Dialog label={t('Your settings')} className="sndo" panel="dlg fixd" onClose={onClose}>
       <div className="dh"><div className="dt"><h2 className="pf">{t('Your settings')}</h2><p>{t('Only for you, on this device.')}</p></div><CloseButton onClick={onClose} /></div>
       <div className="dbody">
-        <div className="srow"><div className="sl"><h3 className="pf">{t('Language')}</h3></div><div className="sc"><LangSwitch /></div></div>
         <div className="srow"><div className="sl"><h3 className="pf">{t('All sound')}</h3></div><div className="sc">
           <Switch label={t('All sound')} on={!s.mute} onFlip={() => { setSound({ mute: !s.mute }); play('pick'); }} />
         </div></div>
@@ -130,9 +131,9 @@ export function MoveDialog({ view, game, send, onClose }: { view: RoomView; game
             <li className="mv" key={p.id}>
               <div className="mvn"><Avatar look={p.look} /><strong>{label}</strong></div>
               <div className="mvt" role="group" aria-label={label}>
-                {game.teamNames.slice(0, count).map((name, i) => (
-                  <button key={name} type="button" className={'px btn small' + (i === at ? ' tm' + i : ' plain')} aria-pressed={i === at} onClick={() => send({ type: 'team', player: p.id, team: i })}>
-                    {i === at && <span><Icon name="check" /></span>}<span>{t(name)}</span>
+                {teamNames(view, game).slice(0, count).map((name, i) => (
+                  <button key={i} type="button" className={'px btn small' + (i === at ? ' tm' + i : ' plain')} aria-pressed={i === at} onClick={() => send({ type: 'team', player: p.id, team: i })}>
+                    {i === at && <span><Icon name="check" /></span>}<span>{teamLabel(game, name)}</span>
                   </button>
                 ))}
               </div>
@@ -141,6 +142,25 @@ export function MoveDialog({ view, game, send, onClose }: { view: RoomView; game
         })}
       </ul></div>
       <div className="df"><button type="button" className="px btn" onClick={onClose}><span>{t('Done')}</span></button></div>
+    </Dialog>
+  );
+}
+
+/** Everyone in the lobby may give every team a name. */
+export function TeamNameDialog({ view, game, team, send, onClose }: { view: RoomView; game: GameInfo; team: number; send: (a: RoomAction) => void; onClose: () => void }) {
+  const [text, setText] = useState(() => teamLabel(game, teamNames(view, game)[team]!));
+  const usual = t(game.teamNames[team]!), name = text.trim() === usual ? '' : text.trim(), taken = !!name && teamNameTaken(view, game, team, name);
+  return (
+    <Dialog label={t('Rename team')} panel="tmn" onClose={onClose}>
+      <h2 className="pf">{t('Rename team')}</h2>
+      <form onSubmit={(e) => { e.preventDefault(); if (taken) return; send({ type: 'nameTeam', team, name }); onClose(); }}>
+        <span className="px inp"><input type="text" aria-label={t('Team name')} maxLength={TEAM_NAME_MAX} autoComplete="off" autoFocus placeholder={usual} value={text} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} /></span>
+        <p role="status">{taken ? t('Another team has that name already.') : t('Leave it empty for the usual name.')}</p>
+        <div className="df">
+          <button type="button" className="px btn plain" onClick={onClose}><span>{t('Cancel')}</span></button>
+          <button type="submit" className="px btn" disabled={taken}><span>{t('Rename')}</span></button>
+        </div>
+      </form>
     </Dialog>
   );
 }

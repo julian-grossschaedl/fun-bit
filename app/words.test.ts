@@ -6,6 +6,7 @@ import { mediaProblem } from '@/core/media/limits';
 import { boardsText, startProblem } from '@/core/room/room';
 import type { Room } from '@/core/room/types';
 import { GAMES } from '@/games/registry';
+import { MAX_TOPICS, parseTopics } from '@/games/wavelength/topics';
 import { parseQuestions } from '@/games/whos-cheating/questions/parse';
 import { missing, t } from '@/core/i18n/lang';
 import { WORDS } from './words';
@@ -91,6 +92,7 @@ describe('sentences that are already finished when they arrive', () => {
     for (const kind of ['pic', 'snd', 'vid'] as const) { german(mediaProblem(kind, 'x', 1)); german(mediaProblem(kind, { pic: 'image/png', snd: 'audio/mpeg', vid: 'video/mp4' }[kind], 99 * 1024 * 1024)); }
     const long = 'x'.repeat(200);
     [`${long}? | 1`, `a? | ${long}`, 'a?', 'a? | 1\na? | 1', '{', '{}', '[{"q":"a"}]', `[["${long}","1"]]`].flatMap((x) => parseQuestions(x).problems).forEach(german);
+    [long, 'a\na', Array.from({ length: MAX_TOPICS + 1 }, (_, i) => 't' + i).join('\n')].flatMap((x) => parseTopics(x).problems).forEach(german);
     for (const x of ['1 first buzz', '3 first buzzes', '1 color win', 'stole 300', '2 right answers', 'Peeked once', 'Fooled the others 3 times', 'Guessed right 2 times']) german(x);
     expect(t('3 first buzzes')).toBe('3-mal zuerst gebuzzert');
     setLang('en');

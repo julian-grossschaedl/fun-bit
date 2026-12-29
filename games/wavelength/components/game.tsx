@@ -1,5 +1,7 @@
 'use client';
 // The running game on a player's device and on the TV.
+import { teamLabel } from '@/core/ui/team-name';
+import { wavelength } from '../info';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { lang, t } from '@/core/i18n/lang';
 import type { RoomAction } from '@/core/room/types';
@@ -9,8 +11,9 @@ import { GameBar, MenuDialog } from '@/core/ui/game-bar';
 import { Avatar, Icon } from '@/core/ui/pixels';
 import { play as playSound } from '@/core/ui/sound';
 import type { WaveAction } from '../rules/apply';
-import { clueProblem, MAX_CLUE, TOP } from '../rules/play';
+import { clueProblem, MAX_CLUE } from '../rules/play';
 import type { WaveView } from '../view/view';
+import { Slider, useSharedPick } from './slider';
 import './wave.css';
 
 type Send = (a: RoomAction, fast?: boolean) => Promise<boolean>;
@@ -19,7 +22,10 @@ type Act = (a: WaveAction) => Promise<boolean>;
 
 const playerOf = (view: RoomView, id: string) => view.players.find((p) => p.id === id);
 const nameOf = (view: RoomView, id: string) => playerOf(view, id)?.name ?? t('Someone');
-const teamName = (play: WaveView, team: number) => t(play.teams.find((x) => x.team === team)?.name ?? '');
+const label = (name: string) => teamLabel(wavelength, name);
+const teamName = (play: WaveView, team: number) => label(play.teams.find((x) => x.team === team)?.name ?? '');
+
+const roundText = (play: WaveView) => (play.goal ? t('Round {n}, goal: {goal}', { n: play.round, goal: play.goal }) : t('Round {n} of {all}', { n: play.round, all: play.rounds }));
 
 function useCues(play: WaveView, me: string) {
   const old = useRef<WaveView | null>(null);
@@ -65,9 +71,12 @@ export function WaveScreen(props: Props & { onLeave: () => void }) {
   return (
     <>
       <main className="play">
-        <GameBar title={t('Round {n} of {all}', { n: play.round, all: play.rounds })} onMenu={host ? () => setDialog('menu') : undefined} onSound={() => setDialog('sound')} onLeave={() => setDialog('leave')} />
-        {play.turn ? <TurnPanel key={play.n} view={view} play={play} left={left} act={act} draft={draft} /> : <section className="px panel wl" />}
-        <Scores view={view} play={play} />
+        <GameBar title={roundText(play)} onMenu={host ? () => setDialog('menu') : undefined} onSound={() => setDialog('sound')} onLeave={() => setDialog('leave')} />
+        <div className="wvr">
+          <Side view={view} play={play} />
+          {play.turn ? <TurnPanel key={play.n} view={view} play={play} left={left} act={act} draft={draft} /> : <section className="px panel wl" />}
+          <Side view={view} play={play} right />
+        </div>
       </main>
       {play.phase === 'done' && (
         <Dialog label={t('Final scores')} panel="dlg fin win">
@@ -93,23 +102,10 @@ export function WaveScreen(props: Props & { onLeave: () => void }) {
   );
 }
 
-/** 0 to 10. The team points at a number together, and everyone sees where they are. */
-function Scale({ pick, target, onPick }: { pick: number | null; target: number | null; onPick?: (n: number) => void }) {
-  return (
-    <div className="wls">
-      <div className="wln" role="group" aria-label={t('Numbers from 0 to 10')}>
-        {Array.from({ length: TOP + 1 }, (_, i) => (
-          <button key={i} type="button" className={`px wlb pf${i === pick ? ' on' : ''}${i === target ? ' hit' : ''}`} aria-pressed={i === pick} disabled={!onPick} onClick={() => onPick?.(i)}><span>{i}</span></button>
-        ))}
-      </div>
-      <div className="wle"><span>0 = {t('the worst')}</span><span>{t('the best')} = {TOP}</span></div>
-    </div>
-  );
-}
-
 function TurnPanel({ view, play, left, act, draft }: { view: RoomView; play: WaveView; left: number | null; act?: Act; draft?: RefObject<string> }) {
   const [text, setText] = useState(''), x = play.turn!, n = play.n, giving = x.giver === view.me && !!act, myTeam = play.my === x.team, guessing = myTeam && !giving && !!act;
   const giver = playerOf(view, x.giver), team = teamName(play, x.team), problem = clueProblem(text), who = nameOf(view, x.giver), done = play.phase === 'result';
+  const pick = useSharedPick(n, x.pick, act);
   useEffect(() => { if (draft) draft.current = ''; }, [draft]);
   const type = (next: string) => { setText(next); if (draft) draft.current = next; };
   return (
@@ -130,22 +126,21 @@ function TurnPanel({ view, play, left, act, draft }: { view: RoomView; play: Wav
             <button type="submit" className="px btn mint" disabled={!text.trim() || !!problem}><span>{t('Send')}</span></button>
           </form>
           {problem && <p className="err" role="alert"><Icon name="alert" /><span>{t(problem)}</span></p>}
-          {x.canSwap && <button type="button" className="px btn small plain" onClick={() => void act!({ type: 'swap', n })}><span><Icon name="shuffle" /></span><span>{t('Another topic')}</span></button>}
         </>
       ) : <p className="say2 pf" role="status">{myTeam ? t('{name} is writing a clue for you...', { name: who }) : t('{name} is writing a clue...', { name: who })}</p>)}
 
       {play.phase !== 'clue' && (
         <>
-          <div className="px wlc"><span>{t('{name} says', { name: who })}</span><strong className="pf">{x.clue || t('Nothing. Too slow!')}</strong></div>
+          <div className="px wlc"><span>{t('{name} says', { name: who })}</span><strong className={'pf' + (x.clue.length > 13 ? ' long' : '')}>{x.clue || t('Nothing. Too slow!')}</strong></div>
           {done && <h3 className={'pf wlr ' + (x.points ? 'yes' : 'no')} role="status">{x.points === 3 ? t('Exactly right! +3') : x.points === 1 ? t('So close! +1') : t('Missed! 0 points')}</h3>}
-          <Scale pick={x.pick} target={x.target !== null && done ? x.target : null} onPick={guessing && play.phase === 'guess' ? (pick) => void act!({ type: 'pick', n, pick }) : undefined} />
+          <Slider pick={guessing && !done ? pick.value : x.pick} target={done ? x.target : null} onPick={guessing && !done ? pick.move : undefined} />
         </>
       )}
       {play.phase === 'guess' && (
         guessing ? (
           <>
-            <p role="status">{x.pick === null ? t('Which number is it? Decide together.') : x.by === view.me ? t('You chose {n}.', { n: x.pick }) : t('{name} chose {n}.', { name: nameOf(view, x.by), n: x.pick })}</p>
-            <button type="button" className="px btn big" disabled={x.pick === null} onClick={() => void act!({ type: 'lock', n, pick: x.pick! })}><span><Icon name="check" /></span><span>{x.pick === null ? t('Lock it in') : t('Lock in {n}', { n: x.pick })}</span></button>
+            <p role="status">{pick.value === null ? t('Which number is it? Move the slider together.') : pick.value !== x.pick || x.by === view.me ? t('You chose {n}.', { n: pick.value }) : t('{name} chose {n}.', { name: nameOf(view, x.by), n: pick.value })}</p>
+            <button type="button" className="px btn big" disabled={pick.value === null} onClick={() => void pick.lock()}><span><Icon name="check" /></span><span>{pick.value === null ? t('Lock it in') : t('Lock in {n}', { n: pick.value })}</span></button>
           </>
         ) : giving ? <p role="status">{t('Your number was {n}. Keep a straight face...', { n: x.target ?? '' })}</p> : <p role="status">{t('{team} are guessing.', { team })}</p>
       )}
@@ -159,12 +154,20 @@ function TurnPanel({ view, play, left, act, draft }: { view: RoomView; play: Wav
   );
 }
 
-function Scores({ view, play }: { view: RoomView; play: WaveView }) {
+/** Half of the teams, with everybody's name. The first team is on the left, the second on the right. */
+function Side({ view, play, right = false }: { view: RoomView; play: WaveView; right?: boolean }) {
+  const giver = play.phase === 'done' ? '' : play.turn?.giver;
   return (
-    <ul className="scores">
-      {play.teams.map((s) => (
-        <li key={s.team} className={`px sco tm${s.team}` + (s.team === play.turn?.team ? ' turn' : '')}>
-          <TeamAvatars view={view} ids={s.members} /><span className="n">{t(s.name)}{s.team === play.my && ' ' + t('(yours)')}</span><span className="pf num">{s.score}</span>
+    <ul className="wsd">
+      {play.teams.filter((_, i) => i % 2 === (right ? 1 : 0)).map((s) => (
+        <li key={s.team} className={`px sco wtc tm${s.team}` + (s.team === play.turn?.team && giver ? ' turn' : '')}>
+          <div className="wtn"><strong className="pf">{label(s.name)}{s.team === play.my && ' ' + t('(yours)')}</strong><span className="pf num">{s.score}</span></div>
+          <ul className="wtm">
+            {s.members.map((id) => {
+              const p = playerOf(view, id);
+              return p && <li key={id} className={id === view.me ? 'own' : ''}><Avatar look={p.look} /><span>{p.name}</span>{id === giver && <span className="wtg" role="img" aria-label={t('Gives the clue')}><Icon name="pencil" /></span>}</li>;
+            })}
+          </ul>
         </li>
       ))}
     </ul>
@@ -179,12 +182,12 @@ function Winner({ view, play }: { view: RoomView; play: WaveView }) {
   return (
     <>
       <div className="conf" aria-hidden="true">{CONFETTI.map((st, i) => <i key={i} style={st} />)}</div>
-      <h2 className="pf wint">{!first ? '' : tie ? t("It's a tie!") : first.team === play.my ? t('Your team wins!') : t('{team} win!', { team: t(first.name) })}</h2>
+      <h2 className="pf wint">{!first ? '' : tie ? t("It's a tie!") : first.team === play.my ? t('Your team wins!') : t('{team} win!', { team: label(first.name) })}</h2>
       <div className="pods">
-        {[1, 0, 2].flatMap((i) => { const s = rank[i]; return s ? [<div key={s.team} className={'pod p' + (i + 1)}><TeamAvatars view={view} ids={s.members} /><strong className="pn">{t(s.name)}</strong><div className={'px podb h' + place(s.score)}><span className="pf pp1">{place(s.score)}</span><span className="pf num">{s.score}</span></div></div>] : []; })}
+        {[1, 0, 2].flatMap((i) => { const s = rank[i]; return s ? [<div key={s.team} className={'pod p' + (i + 1)}><TeamAvatars view={view} ids={s.members} /><strong className="pn">{label(s.name)}</strong><div className={'px podb h' + place(s.score)}><span className="pf pp1">{place(s.score)}</span><span className="pf num">{s.score}</span></div></div>] : []; })}
       </div>
-      {rank[3] && <ol className="rank rest"><li className={`px sco tm${rank[3].team}`}><span className="pf pos">{place(rank[3].score)}</span><TeamAvatars view={view} ids={rank[3].members} /><span className="n">{t(rank[3].name)}</span><span className="pf num">{rank[3].score}</span></li></ol>}
-      {exact.length > 0 && <ul className="prizes"><li className="px prize"><TeamAvatars view={view} ids={exact[0]!.members} /><span className="pzt"><strong className="pf">{t('Mind readers')}</strong><span>{exact.map((s) => t(s.name)).join(', ')}: {best === 1 ? t('1 exact guess') : t('{n} exact guesses', { n: best })}</span></span></li></ul>}
+      {rank[3] && <ol className="rank rest"><li className={`px sco tm${rank[3].team}`}><span className="pf pos">{place(rank[3].score)}</span><TeamAvatars view={view} ids={rank[3].members} /><span className="n">{label(rank[3].name)}</span><span className="pf num">{rank[3].score}</span></li></ol>}
+      {exact.length > 0 && <ul className="prizes"><li className="px prize"><TeamAvatars view={view} ids={exact[0]!.members} /><span className="pzt"><strong className="pf">{t('Mind readers')}</strong><span>{exact.map((s) => label(s.name)).join(', ')}: {best === 1 ? t('1 exact guess') : t('{n} exact guesses', { n: best })}</span></span></li></ul>}
     </>
   );
 }
@@ -196,9 +199,10 @@ export function WaveTv(props: Props) {
   useCues(play, '-');
   return (
     <main className="tvv">
-      <header className="tvh"><div className="logo mini"><span className="a">Fun</span><span className="b">Bit</span></div><strong className="pf tvt">{t('Round {n} of {all}', { n: play.round, all: play.rounds })}</strong><span className="tvc">{t('Join at {site}', { site: view.origin.replace(/^https?:\/\//, '') })} <b className="pf">{view.code}</b></span></header>
-      {play.turn && <TurnPanel key={play.n} view={view} play={play} left={left} />}
-      {play.phase === 'done' ? <section className="px panel tvask tvfin win"><Winner view={view} play={play} /></section> : <Scores view={view} play={play} />}
+      <header className="tvh"><div className="logo mini"><span className="a">Fun</span><span className="b">Bit</span></div><strong className="pf tvt">{roundText(play)}</strong><span className="tvc">{t('Join at {site}', { site: view.origin.replace(/^https?:\/\//, '') })} <b className="pf">{view.code}</b></span></header>
+      {play.phase === 'done' ? <section className="px panel tvask tvfin win"><Winner view={view} play={play} /></section> : (
+        <div className="wvr"><Side view={view} play={play} />{play.turn && <TurnPanel key={play.n} view={view} play={play} left={left} />}<Side view={view} play={play} right /></div>
+      )}
     </main>
   );
 }

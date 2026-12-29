@@ -2,10 +2,11 @@
 import { rich, t as tr, tn } from '../i18n/lang';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { settingValue, type GameInfo } from '../game-contract';
-import { isTeams, outsider, startProblem, teamCount, teamIndex } from '../room/room';
+import { isTeams, outsider, startProblem, teamCount, teamIndex, teamNames } from '../room/room';
 import { MAX_PLAYERS, type Look, type Player, type RoomAction } from '../room/types';
 import type { RoomView } from '../room/view';
-import { KickDialog, LeaveDialog, MoveDialog, OwnSettingsButton, SoundDialog, StartDialog } from './dialogs';
+import { KickDialog, LeaveDialog, MoveDialog, OwnSettingsButton, SoundDialog, StartDialog, TeamNameDialog } from './dialogs';
+import { teamLabel } from './team-name';
 import { Avatar, Icon } from './pixels';
 import { copyText } from './copy';
 import { useDrag } from './drag';
@@ -16,8 +17,8 @@ import { NotEligible, SettingsDialog, type QuizTools } from './settings';
 function summary(view: RoomView, game: GameInfo): string {
   const free = settingValue(game, view.settings, 'minus') === 'none';
   return [
-    view.content.boards ? tn(view.content.boards, '{n} board', '{n} boards') : view.content.id !== 'topics' && tn(view.content.questions, '{n} question', '{n} questions'),
-    ...game.settings.filter((d) => !(d.key === 'below' && free)).map((d) => tr(d.say?.(settingValue(game, view.settings, d.key)) ?? '')),
+    view.content.boards ? tn(view.content.boards, '{n} board', '{n} boards') : view.content.id === 'own-topics' ? tn(view.content.questions, '{n} own topic', '{n} own topics') : view.content.id !== 'topics' && tn(view.content.questions, '{n} question', '{n} questions'),
+    ...game.settings.filter((d) => !(d.key === 'below' && free) && (!d.when || d.when((key) => settingValue(game, view.settings, key)))).map((d) => tr(d.say?.(settingValue(game, view.settings, d.key)) ?? '')),
     !game.allTeams && tr('Game host: {name}', { name: (view.players.find((p) => p.id === view.gameHost)?.name ?? '') }),
   ].filter(Boolean).join(', ');
 }
@@ -72,6 +73,7 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
   const [sheet, setSheet] = useState(false);
   const [dialog, setDialog] = useState<'' | 'settings' | 'sound' | 'leave' | 'move'>(startInSettings ? 'settings' : '');
   const [kick, setKick] = useState('');
+  const [naming, setNaming] = useState<number | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tick = useTick(view.startAt, skew);
   const grab = useDrag<string>('pp', (id, team) => view.teamOf[id] !== Number(team), (id, team) => {
@@ -98,6 +100,7 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
   // The host moves everyone, the others only themselves. The game host has no team.
   const canMove = (p: Player) => teams && p.id !== outside && (isHost || p === me);
   const rows = (list: Player[]) => list.map((p) => <PlayerRow key={p.id} p={p} i={view.players.indexOf(p)} view={view} runs={p.id === view.gameHost && !game.allTeams} onKick={(x) => setKick(x.id)} onGrab={canMove(p) ? (e) => grab(e, p.id) : undefined} />);
+  const names = teamNames(view, game).slice(0, count).map((name) => teamLabel(game, name));
   const joinTeam = (team: number) => send({ type: 'team', player: me.id, team });
   const crew = view.players.filter((p) => p.id !== outside), noTeam = crew.filter((p) => teamIndex(view.teamOf, p.id, count) === null);
   const copyLabel = tr('Copy invite link for party {code}', { code: view.code });
@@ -131,9 +134,10 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
               <div className="list tlist">
                 {(isHost || !amGameHost) && <p className="draghint">{isHost ? tr('Drag players into a team.') : tr('Drag yourself into a team.')}</p>}
                 {outside && <section className="grp"><div className="gt"><span className="pf">{tr('Game host')}</span></div><ul>{rows(view.players.filter((p) => p.id === outside))}</ul></section>}
-                {game.teamNames.slice(0, count).map((name, i) => (
-                  <section key={name} className={'grp tm' + i} data-drop={i}>
-                    <div className="gt"><span className="pf">{tr(name)}</span>
+                {names.map((name, i) => (
+                  <section key={i} className={'grp tm' + i} data-drop={i}>
+                    <div className="gt"><span className="pf tnm">{name}</span>
+                      <button type="button" className="ren" aria-label={tr('Rename {team}', { team: name })} title={tr('Rename {team}', { team: name })} onClick={() => setNaming(i)}><Icon name="pencil" /></button>
                       {!amGameHost && myTeam !== i && <button type="button" className="px btn small plain" onClick={() => joinTeam(i)}><span>{myTeam === null ? tr('Join') : tr('Switch')}</span></button>}
                     </div>
                     <ul>{rows(crew.filter((p) => teamIndex(view.teamOf, p.id, count) === i))}</ul>
@@ -204,7 +208,7 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
                 </div>
                 {myTeam !== null && <button type="button" className="px btn swb plain" onClick={() => setDialog('move')}><span>{tr('Switch team')}</span></button>}
                 {homeless ? (
-                  <div className="tj">{game.teamNames.slice(0, count).map((name, i) => <button key={name} type="button" className={'px btn tm' + i} onClick={() => joinTeam(i)}><span>{tr(name)}</span></button>)}</div>
+                  <div className="tj">{names.map((name, i) => <button key={i} type="button" className={'px btn tm' + i} onClick={() => joinTeam(i)}><span>{name}</span></button>)}</div>
                 ) : (
                   <button type="button" className={'px btn big ' + (me.ready ? 'mint' : 'yellow')} aria-pressed={me.ready} onClick={() => send({ type: 'ready', ready: !me.ready })}>
                     {me.ready && <span><Icon name="check" s={3} /></span>}<span>{me.ready ? tr('Ready!') : tr("I'm ready!")}</span>
@@ -219,6 +223,7 @@ export function Lobby({ view, games, skew, send, quiz, startInSettings = false, 
       {dialog === 'settings' && isHost && tick === null && <SettingsDialog view={view} game={game} send={send} quiz={quiz} onClose={close} />}
       {dialog === 'sound' && <SoundDialog onClose={close} />}
       {dialog === 'move' && teams && tick === null && <MoveDialog view={view} game={game} send={send} onClose={close} />}
+      {naming !== null && teams && naming < count && tick === null && <TeamNameDialog view={view} game={game} team={naming} send={send} onClose={() => setNaming(null)} />}
       {victim && isHost && <KickDialog player={victim} onKeep={() => setKick('')} onKick={() => { setKick(''); send({ type: 'kick', player: victim.id }); }} />}
       {tick !== null && <StartDialog game={game} tick={tick} isHost={isHost} onBack={() => send({ type: 'backToLobby' })} />}
       {dialog === 'leave' && <LeaveDialog note={(isHost && nextHost ? (tr('The crown goes to {name}.', { name: nextHost.name }) + ' ') : '') + tr('You can come back with the code {code}.', { code: view.code })} onStay={close} onLeave={onLeave} />}

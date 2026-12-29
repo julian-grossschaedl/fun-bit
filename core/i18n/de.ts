@@ -112,6 +112,7 @@ const de: Record<string, string> = {
   'A wrong 400 costs {n} points.': 'Eine falsche 400 kostet {n} Punkte.',
   'Time limit': 'Zeitlimit', 'No time limit': 'Kein Zeitlimit', '{n} sec': '{n} Sek.', 'No limit': 'Kein Limit', 'Half': 'Halb',
   'Number of teams': 'Anzahl der Teams', 'Solo': 'Solo', 'Teams': 'Teams',
+  'Rename team': 'Team umbenennen', 'Rename {team}': '{team} umbenennen', 'Rename': 'Umbenennen', 'Team name': 'Teamname', 'Another team has that name already.': 'So heißt schon ein anderes Team.', 'Leave it empty for the usual name.': 'Leer lassen für den normalen Namen.',
   'Pink Pickles': 'Rosa Gurken', 'Mint Goblins': 'Minz-Kobolde', 'Sky Noodles': 'Himmelsnudeln', 'Golden Goats': 'Goldene Ziegen',
 
   // In every game

@@ -2,6 +2,7 @@ import type { ContentInfo, GameInfo, SettingValue, Settings } from '../game-cont
 
 export const MAX_PLAYERS = 12;
 export const NAME_MAX = 12;
+export const TEAM_NAME_MAX = 16;
 export const CODE_LENGTH = 5;
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 export const COUNTDOWN_MS = 2400;
@@ -31,6 +32,8 @@ export type Room = {
   shelf?: Record<string, { content: ContentInfo; contentRef: string }>;
   /** Player id -> team index. */
   teamOf: Record<string, number>;
+  /** Names people gave to teams. Key: team index. The others have the name from the game. */
+  teamNames?: Record<string, string>;
   /** Timestamp at which the countdown ends and the game screen opens. null = in the lobby. */
   startAt: number | null;
   /** State of the running game. Only the rules of that game know what is inside. */
@@ -43,6 +46,8 @@ export type RoomAction =
   | { type: 'set'; key: string; value: SettingValue }
   | { type: 'resetSettings' }
   | { type: 'team'; player: string; team: number }
+  /** An empty name brings back the name from the game. */
+  | { type: 'nameTeam'; team: number; name: string }
   | { type: 'shuffle' }
   | { type: 'kick'; player: string }
   | { type: 'leave' }

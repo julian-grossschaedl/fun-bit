@@ -24,9 +24,10 @@ import { useQuizzes } from '@/games/big-brain-board/components/use-quizzes';
 import { findGame, GAMES } from '@/games/registry';
 import { CheatScreen, CheatTv } from '@/games/whos-cheating/components/game';
 import { QuestionsPanel } from '@/games/whos-cheating/components/questions';
-import { useQuestions } from '@/games/whos-cheating/components/use-questions';
+import { useOwnText } from '@/core/ui/use-own-text';
 import type { CheatView } from '@/games/whos-cheating/view/view';
 import { WaveScreen, WaveTv } from '@/games/wavelength/components/game';
+import { TopicsPanel } from '@/games/wavelength/components/topics';
 import type { WaveView } from '@/games/wavelength/view/view';
 
 const WRONG_CODE = [
@@ -227,7 +228,7 @@ function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) =>
 
 /** Lobby or board maker. */
 function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; send: (a: RoomAction) => Promise<boolean>; onLeave: () => void }) {
-  const cheat = view.game === 'cheat', quizzes = useQuizzes(view.code, view, view.game === 'quiz'), { work } = quizzes, questions = useQuestions(view.code, view, cheat);
+  const cheat = view.game === 'cheat', quizzes = useQuizzes(view.code, view, view.game === 'quiz'), { work } = quizzes, questions = useOwnText(view.code, view, 'cheat', 'funbit-cheat-questions'), topics = useOwnText(view.code, view, 'wave', 'funbit-wave-topics');
   const isHost = view.me === view.hostId;
   const [making, showMaker] = useState(() => isHost && isEditing(view.code));
   const setMaking = (on: boolean) => { keepEditing(on ? view.code : ''); showMaker(on); };
@@ -247,7 +248,8 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
     setMaking(false);
   };
   const tools = {
-    panel: cheat ? <QuestionsPanel questions={questions} view={view} /> : undefined,
+    panel: cheat ? <QuestionsPanel questions={questions} view={view} /> : view.game === 'wave' ? <TopicsPanel own={topics} view={view} /> : undefined,
+    tab: view.game === 'wave' ? 'Topics' : undefined,
     canEdit: !!work, dirty: !!work?.dirty,
     onEdit: () => setMaking(true),
     onNew: () => { quizzes.create(); setMaking(true); },
@@ -258,8 +260,8 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
       {making && work
         ? <Maker quizzes={quizzes} quiz={work.quiz} dirty={work.dirty} teams={settingValue(game, view.settings, 'mode') === 'teams'} settings={view.settings}
             onTeams={() => void send({ type: 'set', key: 'mode', value: 'teams' })} onSettings={applySettings} onLobby={() => finish(false)} onUse={() => finish(true)} />
-        : <Lobby view={view} games={GAMES} skew={skew} send={send} quiz={view.game === 'wave' ? null : tools} startInSettings={settingsOpen} onLeave={onLeave} />}
-      {(quizzes.error || questions.error) && <p className="note" role="alert">{quizzes.error || questions.error}</p>}
+        : <Lobby view={view} games={GAMES} skew={skew} send={send} quiz={tools} startInSettings={settingsOpen} onLeave={onLeave} />}
+      {(quizzes.error || questions.error || topics.error) && <p className="note" role="alert">{quizzes.error || questions.error || topics.error}</p>}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { bigBrainBoard as game } from '@/games/big-brain-board/info';
 import { roomContext, stockInfo, stockQuiz } from '@/games/server';
 import { MemoryStore } from '../storage/memory';
 import { parseAction, parseCode, parseProfile } from './input';
-import { applyRoom, gameHostId, join, newRoom, setContent, startProblem } from './room';
+import { applyRoom, gameHostId, join, newRoom, setContent, startProblem, teamNames } from './room';
 import { COUNTDOWN_MS, ROOM_TTL_MS, RuleError, type Look, type Room, type RoomAction } from './types';
 import { viewRoom } from './view';
 
@@ -156,5 +156,34 @@ describe('memory store', () => {
     now = ROOM_TTL_MS;
     expect(await s.hits('k', 100, 1)).toBe(1);
     expect(await s.get('ABCDE')).toBeNull();
+  });
+});
+
+describe('team names', () => {
+  const name = (r: Room, who: string, team: number, text: string) => act(r, who, parseAction({ type: 'nameTeam', team, name: text }));
+  it('everyone may rename every team, and everyone sees it', () => {
+    let r = name(teams(make('A', 'B', 'C')), 'B', 0, '  Die   Profis ');
+    r = name(r, 'C', 1, 'x'.repeat(40));
+    expect(teamNames(r, game).slice(0, 2)).toEqual(['Die Profis', 'x'.repeat(16)]);
+    for (const who of [{ id: 'A' }, 'tv'] as const) expect(teamNames(viewRoom(r, who, 5, '', ctx), game)[0]).toBe('Die Profis');
+  });
+  it('an empty name brings back the usual one, and the name stays when the game changes', () => {
+    let r = name(teams(make('A', 'B')), 'B', 0, 'Profis');
+    r = act(r, 'A', { type: 'pick', game: 'wave' });
+    expect(teamNames(r, game)[0]).toBe('Profis');
+    expect(teamNames(name(r, 'B', 0, ' '), game)).toEqual(game.teamNames);
+  });
+  it('two teams cannot have the same name', () => {
+    const r = name(teams(make('A', 'B')), 'B', 0, 'Profis');
+    expect(() => name(r, 'A', 1, 'PROFIS')).toThrow(RuleError);
+    expect(() => name(r, 'A', 0, 'mint goblins')).toThrow(RuleError);
+  });
+  it('only for teams that exist, in the lobby, by people who are here', () => {
+    expect(() => name(make('A', 'B'), 'A', 0, 'x')).toThrow(RuleError);
+    const r = teams(make('A', 'B', 'C'));
+    expect(() => name(r, 'A', 3, 'x')).toThrow(RuleError);
+    expect(() => name(r, 'Z', 0, 'x')).toThrow(RuleError);
+    expect(() => name({ ...r, startAt: 1 }, 'A', 0, 'x')).toThrow(RuleError);
+    for (const bad of [{ team: -1, name: 'x' }, { team: 0.5, name: 'x' }, { team: 0, name: 3 }, { team: '0', name: 'x' }]) expect(() => parseAction({ type: 'nameTeam', ...bad })).toThrow(RuleError);
   });
 });

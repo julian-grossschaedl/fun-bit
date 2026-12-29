@@ -1,5 +1,7 @@
 'use client';
 // Final bet, winner screen, "Fix points", "Bring this question back" and moving players.
+import { teamNames } from '@/core/room/room';
+import { teamLabel } from '@/core/ui/team-name';
 import { t } from '@/core/i18n/lang';
 import { useState } from 'react';
 import { CloseButton, Dialog } from '@/core/ui/dialogs';
@@ -145,7 +147,7 @@ export function BackDialog({ g, at, onClose }: { g: G; at: string; onClose: () =
 }
 
 export function MovePlayers({ g, onClose }: { g: G; onClose: () => void }) {
-  const teams = bigBrainBoard.teamNames.slice(0, Number(setting(g.view, 'teams')));
+  const teams = teamNames(g.view, bigBrainBoard).slice(0, Number(setting(g.view, 'teams')));
   return (
     <Dialog label={t('Move players')} panel="dlg fixd" onClose={onClose}>
       <div className="dh"><div className="dt"><h2 className="pf">{t('Move players')}</h2><p>{t('Points stay with the team. Only the player moves.')}</p></div><CloseButton onClick={onClose} /></div>
@@ -154,7 +156,7 @@ export function MovePlayers({ g, onClose }: { g: G; onClose: () => void }) {
           <li className="mv" key={p.id}>
             <div className="mvn"><Avatar look={p.look} /><strong>{p.name}</strong></div>
             <div className="mvt" role="group" aria-label={p.name}>
-              {teams.map((name, i) => { const on = i === s.team; return <button key={name} type="button" className={'px btn small' + (on ? ' tm' + i : ' plain')} aria-pressed={on} disabled={!on && s.members.length < 2} onClick={() => void g.act({ type: 'move', player: p.id, team: i })}>{on && <span><Icon name="check" /></span>}<span>{t(name)}</span></button>; })}
+              {teams.map((name, i) => { const on = i === s.team; return <button key={i} type="button" className={'px btn small' + (on ? ' tm' + i : ' plain')} aria-pressed={on} disabled={!on && s.members.length < 2} onClick={() => void g.act({ type: 'move', player: p.id, team: i })}>{on && <span><Icon name="check" /></span>}<span>{teamLabel(bigBrainBoard, name)}</span></button>; })}
             </div>
           </li>
         ))}

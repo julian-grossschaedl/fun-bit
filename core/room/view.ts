@@ -15,6 +15,8 @@ export type RoomView = {
   game: string;
   settings: Settings;
   teamOf: Record<string, number>;
+  /** Only the names people chose. Use `teamNames()` for all of them. */
+  teamNames: Record<string, string>;
   content: ContentInfo;
   /** True until the host picks a quiz of their own. */
   isStock: boolean;
@@ -35,7 +37,7 @@ export function viewRoom(room: Room, viewer: { id: string } | 'tv', now: number,
     code: room.code, version: room.version, now, me, origin,
     hostId: room.hostId, gameHost: gameHostId(room),
     players: room.players.map((p) => ({ id: p.id, name: p.name, look: p.look, ready: p.ready })),
-    game: room.game, settings: room.settings, teamOf: room.teamOf,
+    game: room.game, settings: room.settings, teamOf: room.teamOf, teamNames: room.teamNames ?? {},
     content: room.content, isStock: !room.contentRef,
     startAt: room.startAt, play: room.play ? ctx.rules(room.game)?.view(room, ctx.content, viewer) ?? null : null,
   };

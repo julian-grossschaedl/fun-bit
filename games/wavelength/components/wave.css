@@ -16,16 +16,41 @@
 .wlh .chip[class*=" tm"] { color: #2A1248; }
 .wlc { --face: #fff; padding: 10px 28px 18px; max-width: 100%; display: flex; flex-direction: column; align-items: center; font-size: 17px; }
 .wlc strong { font-size: 56px; line-height: 1; font-weight: 400; overflow-wrap: anywhere; }
-/* 0 to 10, from cold to warm. */
-.wls { width: 100%; max-width: 860px; }
-.wln { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 8px; }
-.party .wlb { --face: #DCEBFF; --side: #9DBEEA; --lip: 7px; min-height: 74px; padding: 4px 0 11px; display: flex; align-items: center; justify-content: center; font-size: 40px; line-height: 1; touch-action: manipulation; user-select: none; }
-.party .wlb:nth-child(n+5) { --face: #FFE9A8; --side: #E0BC55; }
-.party .wlb:nth-child(n+8) { --face: #FFC3A0; --side: #E08B5C; }
-.party .wlb:not(:disabled, .on):hover { --face: #fff; }
-.party .wlb.on { --face: #FF7AB5; --side: #C93D7E; --b: 8px; }
-.party .wlb.hit { --face: #4FE3B4; --side: #1FA77D; animation: pop .3s steps(4); }
-.party .wlb.hit:not(.on) { --b: 8px; }
+/* The slider, from cold to warm. */
+.wls { width: 100%; max-width: 860px; --kn: 72px; padding: 4px calc(var(--kn) / 2) 0; box-sizing: border-box; }
+.wls:has(.wgs) { padding-top: 30px; }
+.wlk { position: relative; height: 84px; }
+.wbar { position: absolute; left: calc(var(--kn) / -2); right: calc(var(--kn) / -2); top: 26px; height: 32px; border: 5px solid #2A1248; background: linear-gradient(90deg, #9CC4FF 0 20%, #DCEBFF 0 40%, #FFE9A8 0 60%, #FFC3A0 0 80%, #FF8A6B 0); }
+/* The browser's own slider lies invisibly on top, so fingers, mouse and keyboard all work. */
+.party .wlk input[type=range] { position: absolute; z-index: 3; left: calc(var(--kn) / -2); right: calc(var(--kn) / -2); top: 0; width: calc(100% + var(--kn)); height: 100%; margin: 0; border: 0; opacity: 0; cursor: grab; touch-action: none; }
+.party .wlk input[type=range]:active { cursor: grabbing; }
+.party .wlk input[type=range]::-webkit-slider-thumb { width: var(--kn); height: 84px; }
+.party .wlk input[type=range]::-moz-range-thumb { width: var(--kn); height: 84px; border: 0; }
+.party .wkn { --face: #FF7AB5; --side: #C93D7E; --lip: 8px; position: absolute; z-index: 2; top: 0; width: var(--kn); height: 84px; margin-left: calc(var(--kn) / -2); padding-bottom: 8px; display: flex; align-items: center; justify-content: center; font-size: 50px; line-height: 1; color: #2A1248; transition: left .12s linear; pointer-events: none; }
+.party .wkn.none { --face: #fff; --side: #D9CDEB; }
+.party .wkn.hit { --face: #4FE3B4; --side: #1FA77D; animation: wslide .9s .25s cubic-bezier(.3, 0, .2, 1) backwards; }
+@keyframes wslide { from { left: var(--from); } }
+.wlk input:focus-visible ~ .wkn { outline: 4px solid #7A3CF0; outline-offset: 3px; }
+/* Where the team was. */
+.wgs { position: absolute; z-index: 1; bottom: calc(100% - 22px); transform: translateX(-50%); min-width: 40px; padding: 2px 8px 4px; background: #FF7AB5; border: 4px solid #2A1248; color: #2A1248; font-size: 28px; line-height: 1; }
+.wgs::after { content: ''; position: absolute; left: calc(50% - 2px); top: 100%; width: 4px; height: 12px; background: #2A1248; }
+.wtk { position: relative; height: 26px; margin-top: 4px; font-size: 26px; line-height: 1; color: #4B3E66; }
+.wtk span { position: absolute; transform: translateX(-50%); }
+
+/* The teams stand left and right of the game, with all names. */
+.wvr { flex: 1; min-height: 0; display: flex; gap: 18px; }
+.wvr > .wl { min-width: 0; }
+.wsd { list-style: none; margin: 0; padding: 0; flex: 0 0 236px; min-height: 0; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+.wvr .wtc { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 14px 16px 18px; }
+.wtn { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.wtn strong { font-size: 28px; line-height: 1; font-weight: 400; max-width: 100%; overflow-wrap: anywhere; }
+.wtn .num { font-size: 72px; line-height: .9; }
+.wtm { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.wtm li { display: flex; align-items: center; gap: 8px; padding: 3px 8px; background: rgba(255, 255, 255, .5); font-size: 18px; font-weight: 800; }
+.wtm li.own { background: #fff; }
+.wtm li > span:not(.wtg) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wvr .wtm .av { width: 32px; height: 40px; flex: none; }
+.wtg { flex: none; display: inline-flex; }
 .wle { display: flex; justify-content: space-between; margin-top: 6px; font-size: 15px; color: #4B3E66; }
 .wlr { font-size: clamp(42px, 6cqw, 76px); line-height: .95; animation: pop .3s steps(4); font-weight: 400; }
 .wlr.yes { color: #12734F; }
@@ -38,7 +63,19 @@
 .tvv .wlh .av { width: calc(var(--t) * 72); height: calc(var(--t) * 90); }
 .tvv .wlc strong { font-size: calc(var(--t) * 80); }
 .tvv .wls { max-width: 86%; }
-.tvv .wlb { min-height: calc(var(--t) * 104); font-size: calc(var(--t) * 60); }
+.tvv .wls { --kn: calc(var(--t) * 104); padding-top: calc(var(--t) * 40); }
+.tvv .wlk { height: calc(var(--t) * 118); }
+.tvv .wbar { top: calc(var(--t) * 36); height: calc(var(--t) * 46); }
+.tvv .wkn { height: calc(var(--t) * 118); font-size: calc(var(--t) * 74); }
+.tvv .wgs { font-size: calc(var(--t) * 42); bottom: calc(100% - var(--t) * 26); }
+.tvv .wtk { font-size: calc(var(--t) * 40); height: calc(var(--t) * 40); }
+.tvv .wvr { gap: calc(var(--t) * 28); }
+.tvv .wsd { flex-basis: calc(var(--t) * 350); gap: calc(var(--t) * 20); }
+.tvv .wtc { padding: calc(var(--t) * 18) calc(var(--t) * 22) calc(var(--t) * 24); }
+.tvv .wtn strong { font-size: calc(var(--t) * 42); }
+.tvv .wtn .num { font-size: calc(var(--t) * 110); }
+.tvv .wtm li { font-size: calc(var(--t) * 30); gap: calc(var(--t) * 12); }
+.tvv .wtm .av { width: calc(var(--t) * 46); height: calc(var(--t) * 58); }
 .tvv .wle { font-size: calc(var(--t) * 26); margin-top: calc(var(--t) * 6); }
 .tvv .wlr { font-size: calc(var(--t) * 84); }
 
@@ -47,8 +84,75 @@
   .wl .asking { font-size: 36px; }
   .wlx strong { font-size: 84px; }
   .wlc strong { font-size: 42px; }
-  /* Two rows, big enough for a thumb. */
-  .wln { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
-  .party .wlb { grid-column: span 2; min-height: 60px; font-size: 34px; }
-  .party .wlb:nth-child(7) { grid-column: 2 / span 2; }
+  .wls { --kn: 54px; }
+  .wlk, .party .wkn { height: 72px; }
+  .party .wkn { font-size: 40px; }
+  .wbar { top: 20px; }
+  .wtk { font-size: 22px; height: 22px; }
+  /* No room next to the game: the teams go below it, still left and right. */
+  .wvr { flex-wrap: wrap; gap: 0; align-content: stretch; }
+  .wvr > .wl { order: -1; flex: 1 0 100%; height: 0; min-height: calc(100% - var(--teams, 124px)); }
+  .wsd { flex: 1 1 0; min-width: 0; height: 124px; gap: 5px; justify-content: stretch; padding: 7px 4px 9px 8px; background: #FFF4DC; border-top: 5px solid #2A1248; box-sizing: border-box; }
+  .wsd:last-child { padding: 7px 8px 9px 4px; }
+  .wvr .wtc { --u: 3px; flex: 1 1 0; gap: 2px; padding: 5px 9px; overflow: hidden; }
+  .wtn { flex-direction: row; justify-content: space-between; gap: 6px; text-align: left; }
+  .wtn strong { font-size: 19px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wtn .num { font-size: 32px; }
+  .wtm { flex-direction: row; flex-wrap: wrap; gap: 3px; align-content: flex-start; }
+  .wtm li { font-size: 14px; padding: 1px 6px; gap: 4px; max-width: 100%; box-sizing: border-box; }
+  .wvr .wtm .av { display: none; }
+  .wtg svg { width: 12px; height: 12px; }
+  .wlc strong.long { font-size: 28px; }
+  /* Three or four teams: two on each side. */
+  .wvr:has(.wtc:nth-child(2)) { --teams: 184px; }
+  .wvr:has(.wtc:nth-child(2)) .wsd { height: 184px; }
+  .wvr:has(.wtc:nth-child(2)) .wtm li { font-size: 12.5px; line-height: 1.25; padding-block: 0; }
+  .wvr:has(.wtc:nth-child(2)) .wtc { padding: 4px 12px 3px; gap: 1px; }
+  .wvr:has(.wtc:nth-child(2)) .wtn .num { font-size: 24px; }
 }
+
+/* Low screens: laptops with a browser full of toolbars, and small phones. */
+@media (max-height: 760px) {
+  .play .wl { gap: 8px; padding-block: 12px 24px; }
+  .play .wlt span { display: none; }
+  .play .wlh .av { width: 40px; height: 50px; }
+  .play .wlc { padding: 6px 22px 12px; }
+  .play .wlc strong:not(.long) { font-size: 40px; }
+  .play .wlx strong { font-size: 68px; }
+  .play .wlr { font-size: 42px; }
+  .play .wl .asking { font-size: 34px; }
+  .play .wl p { font-size: 17px; }
+}
+@media (max-height: 760px) {
+  @container (min-width: 861px) {
+    .play .wsd { gap: 10px; }
+    .play .wtc { padding: 8px 12px 12px; gap: 4px; }
+    .play .wtn { flex-direction: row; justify-content: space-between; text-align: left; }
+    .play .wtn strong { font-size: 24px; }
+    .play .wtn .num { font-size: 42px; }
+    .play .wtm { gap: 3px; }
+    .play .wtm li { font-size: 16px; padding: 2px 8px; }
+    .play .wtm .av { display: none; }
+  }
+}
+
+/* Very small phones: the button to lock in has to be on the screen. It names the number, so the line above can go. */
+@media (max-height: 700px) {
+  @container (max-width: 860px) {
+    .wvr:has(.wtc:nth-child(2)) { --teams: 158px; }
+    .wvr:has(.wtc:nth-child(2)) .wsd { height: 158px; }
+    .play .wl { gap: 5px; padding-block: 8px 20px; }
+    .play .wl .asking { font-size: 30px; }
+    .play .wl .wls ~ p:has(+ .btn.big) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .play .wl .btn.big { min-height: 54px; padding-block: 4px 12px; font-size: 30px; }
+    .wlk, .party .wkn { height: 62px; }
+    .wbar { top: 15px; }
+  }
+}
+
+/* The host's own topics in the settings. */
+.wtp { display: flex; flex-direction: column; gap: 12px; }
+.wtp h3 { font-size: 29px; }
+.wtp .brow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wtp textarea { font-size: 17px; resize: vertical; }
+.wtx { margin: 0; padding-left: 20px; font-size: 15px; color: #A80F35; max-height: 110px; overflow: auto; }

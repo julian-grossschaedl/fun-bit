@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Settings } from '@/core/game-contract';
 import { applyRoom, join, newRoom, startProblem } from '@/core/room/room';
 import { COUNTDOWN_MS, RuleError, type Look, type Room } from '@/core/room/types';
-import { roomContext, stockOf } from '@/games/server';
+import { checkContent, roomContext, stockOf } from '@/games/server';
 import { wavelength as game } from '../info';
-import { TOPICS } from '../topics';
+import { MAX_TOPICS, parseTopics, TOPICS } from '../topics';
 import type { WaveView } from '../view/view';
 import { clueProblem, pointsFor, type WavePlay } from './play';
 import type { WaveAction } from './apply';
@@ -13,17 +13,17 @@ const look: Look = ['cat', 'mint', 'grin', 'none'], T0 = 1_000_000;
 class Game {
   room: Room;
   now = T0 + COUNTDOWN_MS;
-  constructor(names = ['B', 'C', 'D'], settings: Settings = {}, private rng: () => number = Math.random) {
+  constructor(names = ['B', 'C', 'D'], settings: Settings = {}, private rng: () => number = Math.random, private own: unknown = null) {
     this.room = names.reduce((r, n) => join(r, { id: n, name: n, look }, T0), newRoom('ABCDE', { id: 'A', name: 'A', look }, game, stockOf('wave').info, T0));
     this.room = { ...this.room, settings, teamOf: Object.fromEntries(['A', ...names].map((n, i) => [n, i % 2])) }; // A, C, E... against B, D, F...
     this.room = applyRoom(this.room, { type: 'start' }, 'A', T0, this.ctx)!;
   }
-  get ctx() { return roomContext(this.rng, null); }
+  get ctx() { return roomContext(this.rng, this.own); }
   get play() { return this.room.play as WavePlay; }
   get turn() { return this.play.turn!; }
   get giver() { return this.turn.giver; }
   get mates() { return this.view(this.giver).teams.find((x) => x.team === this.turn.team)!.members.filter((id) => id !== this.giver); }
-  view(id: string) { return this.ctx.rules('wave')!.view(this.room, null, id === 'tv' ? 'tv' : { id }) as WaveView; }
+  view(id: string) { return this.ctx.rules('wave')!.view(this.room, this.own, id === 'tv' ? 'tv' : { id }) as WaveView; }
   do(who: string, action: WaveAction) { this.room = applyRoom(this.room, { type: 'game', action }, who, this.now, this.ctx)!; return this; }
   ignored(who: string, action: WaveAction) { const v = this.room.version; this.do(who, action); return this.room.version === v; }
   clue(text = 'word') { return this.do(this.giver, { type: 'clue', n: this.play.n, text }); }
@@ -81,13 +81,15 @@ describe('a turn', () => {
     g.next();
     expect(g.ignored('A', { type: 'next', n })).toBe(true); // a double tap
   });
-  it('another topic, but only once and with the same number', () => {
-    const g = new Game(), { topic, target } = g.turn, n = g.play.n;
-    g.do(g.giver, { type: 'swap', n });
-    expect(g.turn.topic).not.toBe(topic);
-    expect(g.turn.target).toBe(target);
-    expect(g.view(g.giver).turn!.canSwap).toBe(false);
-    expect(g.ignored(g.giver, { type: 'swap', n })).toBe(true);
+  it('there is no way to get another topic', () => {
+    const g = new Game(), { topic } = g.turn;
+    expect(() => g.do(g.giver, { type: 'swap', n: g.play.n } as unknown as WaveAction)).toThrow(RuleError);
+    expect(g.turn.topic).toBe(topic);
+  });
+  it('the slider of a big team is one and the same: the last move counts, for everyone', () => {
+    const g = new Game(['B', 'C', 'D', 'E', 'F', 'G', 'H']).clue(), n = g.play.n, [x, y, z] = g.mates; // four on a team
+    g.do(x!, { type: 'pick', n, pick: 2 }).do(y!, { type: 'pick', n, pick: 7 }).do(x!, { type: 'pick', n, pick: 3 }).do(z!, { type: 'pick', n, pick: 8 });
+    for (const id of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'tv']) expect(g.view(id).turn).toMatchObject({ pick: 8, by: z });
   });
   it('when the time is over, the number the team points at counts', () => {
     const g = new Game().clue(), n = g.play.n, target = g.turn.target;
@@ -140,5 +142,55 @@ describe('people', () => {
     const g = new Game();
     g.room = join(g.room, { id: 'N', name: 'N', look }, g.now, g.ctx);
     expect(g.view('N').my).not.toBeNull();
+  });
+});
+
+describe('a points goal', () => {
+  const play = (g: Game, right: (team: number) => boolean, max = 60) => {
+    const teams: number[] = [];
+    for (let i = 0; i < max && g.play.phase !== 'done'; i++) { const { team, target } = g.turn; teams.push(team); g.clue().guess(right(team) ? target : (target + 5) % 11).next(); }
+    return teams;
+  };
+  it('ends the game once a team has it, but only after a full round', () => {
+    const g = new Game(['B', 'C', 'D'], { goal: '5' }), teams = play(g, (t) => t === 0); // the first team scores 3 every time
+    expect(teams).toEqual([0, 1, 0, 1]);
+    expect(g.play.scores).toEqual({ 0: 6, 1: 0 });
+    expect(g.view('A')).toMatchObject({ goal: 5, phase: 'done' });
+  });
+  it('goes on longer than the turns per team when nobody has it', () => {
+    const g = new Game(['B', 'C', 'D'], { goal: '30', rounds: '2' });
+    expect(play(g, () => false, 20)).toHaveLength(20);
+    expect(g.play.phase).not.toBe('done');
+    expect(play(g, () => true)).toHaveLength(20); // ten rounds with 3 points each
+  });
+  it('without a goal the number of turns counts', () => expect(play(new Game(['B', 'C', 'D'], { rounds: '2' }), () => true)).toHaveLength(4));
+});
+
+describe('own topics', () => {
+  it('reads one per line, skips bad ones, and knows our topics in both languages', () => {
+    expect(parseTopics('  Our   teacher \n\nFußballverein\nsoccer club\nour teacher\n' + 'x'.repeat(41))).toEqual({
+      topics: [{ en: 'Our teacher', de: 'Our teacher' }, { en: 'Soccer club', de: 'Fußballverein' }],
+      problems: ['Line 4: this topic is already in the list.', 'Line 5: this topic is already in the list.', 'Line 6: topic is longer than 40 letters.'],
+    });
+    expect(parseTopics(Array.from({ length: 302 }, (_, i) => 't' + i).join('\n')).topics).toHaveLength(MAX_TOPICS);
+  });
+  it('are the only ones in the game, and the lobby hears just their number', () => {
+    const { content, info } = checkContent('wave', { game: 'wave', text: 'One\nTwo\nThree' })!, g = new Game(['B', 'C', 'D'], { rounds: '8' }, Math.random, content), seen = new Set<string>();
+    expect(info).toMatchObject({ id: 'own-topics', questions: 3 });
+    expect(JSON.stringify(info)).not.toContain('Two');
+    while (g.play.phase !== 'done') { seen.add(g.view('tv').turn!.topic.en); g.clue().guess(0).next(); }
+    expect([...seen].sort()).toEqual(['One', 'Three', 'Two']);
+  });
+  it('a single topic works', () => {
+    const g = new Game(['B', 'C', 'D'], {}, Math.random, checkContent('wave', { text: 'Only' })!.content);
+    expect(g.view(g.giver).turn).toMatchObject({ topic: { en: 'Only' } });
+    g.clue().guess(0).next();
+    expect(g.view('tv').turn!.topic.en).toBe('Only');
+  });
+  it('an empty text brings ours back, and questions of another game are refused', () => {
+    expect(checkContent('wave', { game: 'wave', text: ' ' })).toEqual(stockOf('wave'));
+    expect(checkContent('wave', { game: 'cheat', text: 'a? | b' })).toBeNull();
+    expect(checkContent('cheat', { game: 'wave', text: 'Topic' })).toBeNull();
+    expect(checkContent('wave', { text: 5 })).toBeNull();
   });
 });

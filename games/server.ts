@@ -8,7 +8,7 @@ import { afterMembers, applyGame, newPlay } from './big-brain-board/rules/apply'
 import { viewGame } from './big-brain-board/view/view';
 import { findGame } from './registry';
 import { applyWave, newWave, waveMembers } from './wavelength/rules/apply';
-import { TOPICS } from './wavelength/topics';
+import { parseTopics, TOPICS, topicsOf } from './wavelength/topics';
 import { viewWave } from './wavelength/view/view';
 import { EXAMPLES, EXAMPLES_DE } from './whos-cheating/questions/examples';
 import { listInfo, listOf, type QuestionList } from './whos-cheating/questions/list';
@@ -21,11 +21,12 @@ export const stockInfo: ContentInfo = infoOf(stockQuiz);
 
 export const mediaOk: MediaCheck = (kind, url) => isExampleArt(url) || isStoredMedia(kind, url);
 const exampleList = listOf(EXAMPLES), germanList = listOf(EXAMPLES_DE);
+const topicInfo = (id: 'topics' | 'own-topics', n: number): ContentInfo => ({ id, name: 'Topics', boards: 0, questions: n, teamBoards: [], hasFinal: false });
 /** What a game is played with until its host brings something else. */
 export function stockOf(game: string): Checked {
   if (game === 'cheat') return { content: exampleList, info: listInfo(exampleList, 'examples') };
-  // Wavelength brings its own topics, nobody can change them.
-  if (game === 'wave') return { content: null, info: { id: 'topics', name: 'Topics', boards: 0, questions: TOPICS.length, teamBoards: [], hasFinal: false } };
+  // No content = the topics that come with the game.
+  if (game === 'wave') return { content: null, info: topicInfo('topics', TOPICS.length) };
   return { content: stockQuiz, info: stockInfo };
 }
 
@@ -35,6 +36,9 @@ export const checkQuiz = (x: unknown): Quiz | null => cleanQuiz(x, mediaOk);
 type Checked = { content: unknown; info: ContentInfo };
 /** The same for any game. An empty question list means: back to the examples, in the language of the host. */
 export function checkContent(game: string, x: unknown): Checked | null {
+  // Text on its way while the host picks another game must not end up there.
+  const from = (x as { game?: unknown } | null)?.game;
+  if (typeof from === 'string' && from !== game) return null;
   if (game === 'cheat') {
     const text = (x as { text?: unknown } | null)?.text;
     if (typeof text !== 'string') return null;
@@ -42,7 +46,13 @@ export function checkContent(game: string, x: unknown): Checked | null {
     const list = listOf(text);
     return { content: list, info: listInfo(list) };
   }
-  if (game === 'wave') return null;
+  if (game === 'wave') {
+    const text = (x as { text?: unknown } | null)?.text;
+    if (typeof text !== 'string') return null;
+    if (!text.trim()) return stockOf(game);
+    const { topics } = parseTopics(text);
+    return { content: { topics }, info: topicInfo('own-topics', topics.length) };
+  }
   const quiz = checkQuiz(x);
   return quiz && { content: quiz, info: infoOf(quiz) };
 }
@@ -61,10 +71,10 @@ const RULES: Record<string, GameRules> = {
     view: (room, list, viewer) => viewCheat(room, list as QuestionList, viewer),
   },
   wave: {
-    create: (room, _, rng) => newWave(room, rng),
-    apply: (room, _, action, playerId, now, rng) => applyWave(room, action, playerId, now, rng),
-    members: (_, after, __, now, rng) => waveMembers(after, now, rng),
-    view: (room, _, viewer) => viewWave(room, viewer),
+    create: (room, own, rng) => newWave(room, topicsOf(own), rng),
+    apply: (room, own, action, playerId, now, rng) => applyWave(room, topicsOf(own), action, playerId, now, rng),
+    members: (_, after, own, now, rng) => waveMembers(after, topicsOf(own), now, rng),
+    view: (room, own, viewer) => viewWave(room, own, viewer),
   },
 };
 

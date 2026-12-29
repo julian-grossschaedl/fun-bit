@@ -36,25 +36,20 @@ test('every device chooses its own language, and keeps it', async ({ browser }) 
   await expect(page).toHaveURL(/\/join\/[A-Z0-9]{5}$/);
   const code = page.url().slice(-5);
 
-  // A German phone starts in German. Its owner can change that in the settings, and nobody else notices.
+  // A German phone starts in German, and nobody else notices. The settings have no language.
   await joinGerman(bean.page, code, 'Bean');
   await shot(bean.page, 'lang-lobby-phone');
   await expect(bean.page.getByText('Ich bin bereit!')).toBeVisible();
   await button(bean.page, 'Deine Einstellungen').click();
+  await expect(bean.page.getByRole('dialog', { name: 'Deine Einstellungen' })).toContainText('Lautstärke');
+  await expect(button(bean.page, 'English')).toHaveCount(0);
   await shot(bean.page, 'lang-settings-phone');
-  await button(bean.page, 'English').click();
-  await expect(bean.page.getByRole('dialog', { name: 'Your settings' })).toBeVisible();
-  await button(bean.page, 'Deutsch').click();
   await button(bean.page, 'Fertig').click();
   await expect(button(page, 'Start game')).toBeVisible();
-
-  // The host changes it in the game settings. The example quiz follows.
   await button(page, 'Settings').click();
-  await shot(page, 'lang-settings-host');
-  await button(page, 'Deutsch').click();
-  await expect(page.getByRole('dialog', { name: 'Spieleinstellungen' })).toContainText('Unnützes Wissen');
-  await button(page, 'English').click();
   await expect(page.getByRole('dialog', { name: 'Game settings' })).toContainText('Useless Knowledge');
+  await expect(button(page, 'Deutsch')).toHaveCount(0);
+  await shot(page, 'lang-settings-host');
   expect(await missing(bean.page)).toEqual([]);
   for (const p of [mochi, bean]) expect(p.errors).toEqual([]);
 });
@@ -192,7 +187,7 @@ test("teams, Wavelength and Who's Cheating? in German", async ({ browser }) => {
   await shot(giver.page, 'de-wave-clue');
   await giver.page.getByLabel('Dein Hinweis').fill('Großartig');
   await button(giver.page, 'Senden').click();
-  await mate.page.locator('.wlb').nth(8).click();
+  await mate.page.getByRole('slider').fill('8');
   await shot(mate.page, 'de-wave-guess'); await shot(giver.page, 'de-wave-watch');
   await button(mate.page, '8 einloggen').click();
   await expect(tv.page.locator('.wlr')).toBeVisible();
