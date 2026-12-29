@@ -24,7 +24,7 @@ test('joining, leaving, buttons, the countdown and the first turn can be heard',
   await expect(page.locator('.pl')).toHaveCount(3);
   await heard(page);
 
-  await page.getByRole('button', { name: 'Sound settings' }).click();
+  await page.getByRole('button', { name: 'Your settings' }).click();
   expect(await heard(page)).toBe('520');
   await shot(page, 'sound-panel');
   await page.getByRole('switch', { name: 'Buttons and lobby' }).click();

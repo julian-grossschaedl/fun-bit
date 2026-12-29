@@ -1,6 +1,6 @@
 'use client';
 // The running game on a player's device and on the TV.
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Reaction } from '@/core/realtime/client';
 import type { RoomAction } from '@/core/room/types';
 import type { RoomView } from '@/core/room/view';
@@ -14,9 +14,11 @@ import { BUZZERS, REACTIONS } from './design-data';
 import type { Where } from '../../quiz-file/quiz';
 import { EditList, EditQuestion, openWhere } from './edit';
 import { BackDialog, BetList, BetScreen, FixDialog, MovePlayers, WinnerBody, WinnerScreen } from './more';
-import { AnswerMedia, Chips, hostStep, Judge, Options, Question, QuestionText, RightAnswer, rowsOf, stepAction, Steal, Waiting } from './question';
+import { AnswerMedia, Chips, hostStep, Judge, moment, Options, Question, QuestionText, RightAnswer, rowsOf, stepAction, Steal, tooEarly, Waiting } from './question';
 import { BoardGrid, BonusBanner, canReact, litSide, Logo, mayPick, ReactIcon, Reactions, Scores, setting, spinning, statusText, type G } from './shared';
+import { lang, t, t as tr } from '@/core/i18n/lang';
 import { facts, tvSayText } from './texts';
+import { translated } from './translated';
 
 /** Server time, refreshed only while something on the screen moves with it. */
 function useServerTime(skew: number, play: PlayView): number {
@@ -104,7 +106,8 @@ const typing = (t: EventTarget | null) => t instanceof HTMLTextAreaElement || t 
 
 type Props = { view: RoomView; play: PlayView; skew: number; send: (a: RoomAction, fast?: boolean) => Promise<boolean>; react: (k: number) => void };
 
-function useGame({ view, play, skew, send, react }: Props, tv: boolean, openSound: () => void): G {
+function useGame({ view, play: sent, skew, send, react }: Props, tv: boolean, openSound: () => void): G {
+  const language = lang(), play = useMemo(() => translated(sent, language), [sent, language]);
   const now = useServerTime(skew, play), lastStep = useRef(0), sound = useSound();
   const act = (a: GameAction) => send({ type: 'game', action: a }, a.type === 'buzz');
   const g: G = {
@@ -141,18 +144,21 @@ function useGame({ view, play, skew, send, react }: Props, tv: boolean, openSoun
 
 export function GameScreen(props: Props & { onLeave: () => void }) {
   const [dialog, setDialog] = useState<'' | 'menu' | 'sound' | 'fix' | 'move' | 'leave'>(''), [back, setBack] = useState(''), [reacting, setReacting] = useState(false);
-  const [list, setList] = useState(false), [editing, setEditing] = useState<Where | null>(null);
+  const [asked, setAsked] = useState(''), [list, setList] = useState(false), [editing, setEditing] = useState<Where | null>(null);
   const g = useGame(props, false, () => setDialog('sound')), { play, view } = g, q = play.q, host = play.isGameHost, close = () => setDialog('');
   const last = play.board + 1 >= play.boards, busy = spinning(g), nextHost = view.players.find((p) => p.id !== view.me);
 
   const spin = () => g.step({ type: 'spin', spins: play.spins }), next = () => g.step({ type: 'next', board: play.board });
-  const nextText = !last ? 'Next board' : play.finalNext ? 'Final bet' : 'Final scores';
+  const nextText = !last ? tr('Next board') : play.finalNext ? tr('Final bet') : tr('Final scores');
+
+  // The tile a player has picked. The game host opens it with one button.
+  const { want } = play, openPick = host && want && !q && !busy ? () => g.step({ type: 'open', at: 'tile', c: want.c, r: want.r, n: play.n }) : null;
 
   // Space bar: the buzzer for players, the next step for the game host. Never while someone types.
   const space = useRef<(() => void) | null>(null);
   useEffect(() => {
     const f = q && facts(g, q), step = q && f ? hostStep(g, q, f) : '';
-    space.current = dialog || back || list || editing || !q || !f ? null : step ? () => g.step(stepAction(q, step)) : !host && f.live && !q.shown ? () => { if (f.may && !f.cur) void g.act({ type: 'buzz', n: q.n }); } : null;
+    space.current = dialog || back || list || editing ? null : !q || !f ? openPick : step ? () => (step === 'reveal' && tooEarly(g, q, f, true) ? setAsked(moment(q)) : g.step(stepAction(q, step))) : !host && f.live && !q.shown ? () => { if (f.may && !f.cur) void g.act({ type: 'buzz', n: q.n }); } : null;
   });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -169,36 +175,37 @@ export function GameScreen(props: Props & { onLeave: () => void }) {
   return (
     <>
       <main className="play">
-        <GameBar title={`Board ${play.board + 1} of ${play.boards}`} onMenu={host ? () => setDialog('menu') : undefined} onSound={g.openSound} onLeave={() => setDialog('leave')}>
-          {host && !play.turn && <button type="button" className="px btn small" disabled={busy} onClick={spin}><span><Icon name="die" /></span><span>Who starts?</span></button>}
+        <GameBar title={tr('Board {n} of {boards}', { n: play.board + 1, boards: play.boards })} onMenu={host ? () => setDialog('menu') : undefined} onSound={g.openSound} onLeave={() => setDialog('leave')}>
+          {host && !play.turn && <button type="button" className="px btn small" disabled={busy} onClick={spin}><span><Icon name="die" /></span><span>{tr('Who starts?')}</span></button>}
+          {openPick && <button type="button" className="px btn small" onClick={openPick}><span><Icon name="play" /></span><span>{t('Open it')}</span><span className="kb">{tr('Space')}</span></button>}
           {host && !play.free && <button type="button" className="px btn small yellow" onClick={next}><span>{nextText}</span></button>}
-          {canReact(g) && <button type="button" className={'px btn small sq ' + (reacting ? 'yellow' : 'plain')} aria-label="Reactions" aria-pressed={reacting} onClick={() => setReacting(!reacting)}><span><ReactIcon k={1} /></span></button>}
+          {canReact(g) && <button type="button" className={'px btn small sq ' + (reacting ? 'yellow' : 'plain')} aria-label={tr('Reactions')} aria-pressed={reacting} onClick={() => setReacting(!reacting)}><span><ReactIcon k={1} /></span></button>}
         </GameBar>
         <p className={'stat pf' + (mayPick(g) ? ' myturn' : '')} role="status">{statusText(g)}</p>
-        {!g.phone || mayPick(g) ? <BoardGrid g={g} onBack={setBack} /> : <section className="px panel lookup"><span className="lkt"><Icon name="tv" s={9} /></span><h2 className="pf">Look at the big screen!</h2><p>Your phone wakes up when it is time to pick, buzz or answer.</p></section>}
+        {!g.phone || mayPick(g) ? <BoardGrid g={g} onBack={setBack} /> : <section className="px panel lookup"><span className="lkt"><Icon name="tv" s={9} /></span><h2 className="pf">{tr('Look at the big screen!')}</h2><p>{tr('Your phone wakes up when it is time to pick, buzz or answer.')}</p></section>}
         {canReact(g) && reacting && <Reactions g={g} />}
         <Scores g={g} />
       </main>
-      {q && <Question key={q.n} g={g} q={q} onEdit={() => setEditing(openWhere(play))} />}
+      {q && <Question key={q.n} g={g} q={q} asked={asked} onAsk={setAsked} onEdit={() => setEditing(openWhere(play))} />}
       {!q && play.bet && <BetScreen g={g} bet={play.bet} />}
       {play.phase === 'done' && <WinnerScreen g={g} />}
       {list && play.edit && <EditList g={g} edit={play.edit} onPick={setEditing} onClose={() => setList(false)} />}
       {editing && play.edit && <EditQuestion key={JSON.stringify(editing)} g={g} edit={play.edit} where={editing} onClose={() => setEditing(null)} />}
       {dialog === 'menu' && host && (
         <MenuDialog onClose={close} onEnd={() => g.send({ type: 'backToLobby' })} items={[
-          !!play.turn && !busy && { label: 'Who starts?', icon: 'die', onClick: spin },
-          { label: 'Fix points', icon: 'pencil', onClick: () => setDialog('fix') },
-          !!play.edit && { label: 'Edit questions', icon: 'bubble', onClick: () => setList(true) },
+          !!play.turn && !busy && { label: tr('Who starts?'), icon: 'die', onClick: spin },
+          { label: tr('Fix points'), icon: 'pencil', onClick: () => setDialog('fix') },
+          !!play.edit && { label: tr('Edit questions'), icon: 'bubble', onClick: () => setList(true) },
           !!play.free && { label: nextText, icon: 'play', onClick: next },
-          !!setting(view, 'screen') && { label: 'Open the TV view', icon: 'tv', onClick: () => window.open(`/tv/${view.code}`, '_blank') },
-          { label: 'Sound settings', icon: 'soundOn', onClick: () => setDialog('sound') },
+          !!setting(view, 'screen') && { label: tr('Open the TV view'), icon: 'tv', onClick: () => window.open(`/tv/${view.code}`, '_blank') },
+          { label: tr('Your settings'), icon: 'gear', onClick: () => setDialog('sound') },
         ]} />
       )}
       {dialog === 'fix' && host && <FixDialog g={g} onMove={() => setDialog('move')} onClose={close} />}
       {dialog === 'move' && host && <MovePlayers g={g} onClose={close} />}
       {back && host && !q && <BackDialog g={g} at={back} onClose={() => setBack('')} />}
       {dialog === 'sound' && <SoundDialog onClose={close} />}
-      {dialog === 'leave' && <LeaveDialog title="Leave the game?" note={(view.me === view.hostId && nextHost ? `The crown goes to ${nextHost.name}. ` : '') + `You can come back with the code ${view.code}.`} onStay={close} onLeave={props.onLeave} />}
+      {dialog === 'leave' && <LeaveDialog title={tr('Leave the game?')} note={(view.me === view.hostId && nextHost ? (tr('The crown goes to {name}.', { name: nextHost.name }) + ' ') : '') + tr('You can come back with the code {code}.', { code: view.code })} onStay={close} onLeave={props.onLeave} />}
     </>
   );
 }
@@ -207,7 +214,7 @@ export function TvGame(props: Props) {
   const g = useGame(props, true, () => {}), { play, view } = g, q = play.q, f = q && facts(g, q), say = q && f ? tvSayText(g, q, f) : '', done = play.phase === 'done';
   return (
     <main className="tvv">
-      <header className="tvh"><Logo /><strong className="pf tvt">Board {play.board + 1} of {play.boards}</strong><span className="tvc">Join at {view.origin.replace(/^https?:\/\//, '')} <b className="pf">{view.code}</b></span></header>
+      <header className="tvh"><Logo /><strong className="pf tvt">{tr('Board {n} of {boards}', { n: play.board + 1, boards: play.boards })}</strong><span className="tvc">{t('Join at {site}', { site: view.origin.replace(/^https?:\/\//, '') })} <b className="pf">{view.code}</b></span></header>
       {!q && play.phase === 'board' && <><p className="stat pf" role="status">{statusText(g)}</p><BoardGrid g={g} /></>}
       {q && f && (
         <section className="px panel tvask">
@@ -216,7 +223,7 @@ export function TvGame(props: Props) {
             <BonusBanner bonus={q.bonus} />
             {q.asked && q.text !== null ? <QuestionText q={q} text={q.text} autoPlay={!q.shown} /> : <Waiting g={g} q={q} f={f} />}
             {q.options && <Options g={g} q={q} f={f} tv />}
-            {q.hints.length > 0 && <ol className="hints">{q.hints.map((t, i) => <li key={i} className="hint on"><span className="hn pf">Hint {i + 1}</span><span className="ht">{t}</span></li>)}</ol>}
+            {q.hints.length > 0 && <ol className="hints">{q.hints.map((t, i) => <li key={i} className="hint on"><span className="hn pf">{tr('Hint {n}', { n: i + 1 })}</span><span className="ht">{t}</span></li>)}</ol>}
             <RightAnswer q={q} />
             <AnswerMedia g={g} q={q} />
             {say && <p className={'say2 pf' + (f.cur ? ' hot' : '')} role="status">{say}</p>}
@@ -227,8 +234,8 @@ export function TvGame(props: Props) {
       )}
       {!q && play.bet && (
         <section className="px panel tvask">
-          <div className="qtop"><span className="px chip pts pf bchip"><Icon name="trophy" s={3} /><span>Final question</span></span></div>
-          <div className="tvmid"><p className="shout">The topic is</p><p className="asking pf">{play.bet.topic}</p><p className="say2 pf">Place your secret bets on your phones!</p><BetList g={g} bet={play.bet} tv /></div>
+          <div className="qtop"><span className="px chip pts pf bchip"><Icon name="trophy" s={3} /><span>{tr('Final question')}</span></span></div>
+          <div className="tvmid"><p className="shout">{tr('The topic is')}</p><p className="asking pf">{play.bet.topic}</p><p className="say2 pf">{tr('Place your secret bets on your phones!')}</p><BetList g={g} bet={play.bet} tv /></div>
         </section>
       )}
       {done ? <section className="px panel tvask tvfin win"><WinnerBody g={g} /></section> : <Scores g={g} />}

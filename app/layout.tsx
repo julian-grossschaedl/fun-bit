@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Jersey_10, Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { EARLY } from '@/core/i18n/early';
 import '@/core/ui/party.css';
 import '@/core/ui/app.css';
 
@@ -22,7 +23,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${jersey.variable} ${nunito.variable}`}>
+    <html lang="en" className={`${jersey.variable} ${nunito.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: EARLY }} /></head>
       <body>{children}</body>
     </html>
   );

@@ -48,11 +48,27 @@ the server only accepts it if the deadline really passed.
 4. In `games/server.ts` (server only) add its `GameRules` to `RULES`, its starting questions to `stockOf`, and the check for questions from a browser to `checkContent`.
 5. In `app/party-app.tsx` add its game screen, its TV screen and, if it does not use boards, its question editor (`panel` in `QuizTools`).
    Use `GameBar`, `MenuDialog` and `DoneMark` from `core/ui/game-bar.tsx`, so all games work the same way.
-6. Write tests for the rules and for the view (what each role may and may not see), and a page in `docs/games/`.
+6. Put every text through `t()` and its German version into `games/<new-id>/de.ts`, and add that file to `app/words.ts`.
+7. Write tests for the rules and for the view (what each role may and may not see), and a page in `docs/games/`.
 
 `games/whos-cheating/` is the small example to copy from.
 
+Set `allTeams: true` for a game that is only played in teams, like `games/wavelength/`.
+
 **Switching games:** each game keeps its own questions. The ones of the other games wait in `room.shelf`.
+
+## Languages
+
+| What | How |
+|---|---|
+| A text | `t('Start game')`, `t('Kick {name}?', { name })`. The English text is the key |
+| One or many | `tn(n, '{n} board', '{n} boards')` |
+| Bold words inside | `rich('Open {site} on your TV.', { site: <b>...</b> })` |
+| German | `core/i18n/de.ts` for the lobby and shared things, `games/<id>/de.ts` for a game |
+| Texts from the server or the rules | Stay English there. The screen calls `t(error)`, which also finds sentences with numbers in them by their pattern |
+
+Never give something a person wrote to `t()`. Constants outside of a component stay English and go through `t()` where they are shown.
+`app/words.test.ts` fails when a German text is missing or not used any more. In the browser, `window.missingWords` lists what was shown without one.
 
 ## Secret actions
 Normally every change raises `room.version`, and everyone gets the new view. For an action nobody may notice, the rules return `quiet: true`:

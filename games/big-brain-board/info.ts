@@ -13,7 +13,7 @@ export const bigBrainBoard: GameInfo = {
     { key: 'time', tab: 'answers', type: 'choice', label: 'Time limit', help: 'Starts when the question is shown. A question can have its own.', options: [['0', 'Off'], ['15', '15 sec'], ['30', '30 sec'], ['60', '60 sec']], def: '30', say: (v) => (v === '0' ? 'No time limit' : v + ' sec') },
     { key: 'minus', tab: 'points', type: 'choice', label: 'Wrong answers', help: 'What a wrong answer costs.', options: [['none', 'No minus'], ['half', 'Half'], ['full', 'Full']], def: 'half', say: (v) => ({ none: 'No minus points', half: 'Wrong costs half', full: 'Wrong costs full' })[String(v)] ?? '' },
     { key: 'below', tab: 'points', type: 'toggle', label: 'Scores below 0', help: 'Off means nobody drops under 0.', def: true },
-    { key: 'bonus', tab: 'points', type: 'choice', label: 'Bonus tiles', help: 'Hidden on every board: double points, steals and free guesses.', options: [['0', 'Off'], ['2', '2'], ['4', '4'], ['6', '6']], def: '2', say: (v) => (v === '0' ? '' : v + ' bonus tiles') },
+    { key: 'bonus', tab: 'points', type: 'choice', label: 'Bonus tiles', help: 'Hidden somewhere in the whole game: double points, steals and free guesses.', options: [['0', 'Off'], ['2', '2'], ['4', '4'], ['6', '6']], def: '2', say: (v) => (v === '0' ? '' : v + ' bonus tiles') },
     { key: 'react', tab: 'extras', type: 'toggle', label: 'Reactions', help: 'Players can send hearts, laughs and boos during the game.', def: true },
     { key: 'final', tab: 'quiz', type: 'toggle', label: 'Final question', help: 'After the last board, everyone secretly bets points on one last question.', def: true, say: (v) => (v ? 'Final bet' : 'No final bet') },
   ],

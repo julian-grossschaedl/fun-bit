@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/core/i18n/lang';
 import type { CSSProperties, PointerEvent } from 'react';
 import { hexOf, type Hsl } from '../quiz-file/color';
 
@@ -14,9 +15,9 @@ export function ColorPicker({ value: c, onChange }: { value: Hsl; onChange: (c: 
   };
   const hex = hexOf(c);
   const rows: [string, keyof Hsl, number, string[]][] = [
-    ['Color', 'h', 359, [0, 60, 120, 180, 240, 300, 360].map((h) => css(h, 90, 55))],
-    ['Strength', 's', 100, [css(c.h, 0, c.l), css(c.h, 100, c.l)]],
-    ['Light', 'l', 100, [css(c.h, c.s, 0), css(c.h, c.s, 50), css(c.h, c.s, 100)]],
+    [t('Color'), 'h', 359, [0, 60, 120, 180, 240, 300, 360].map((h) => css(h, 90, 55))],
+    [t('Strength'), 's', 100, [css(c.h, 0, c.l), css(c.h, 100, c.l)]],
+    [t('Light'), 'l', 100, [css(c.h, c.s, 0), css(c.h, c.s, 50), css(c.h, c.s, 100)]],
   ];
   return (
     <>
@@ -31,7 +32,7 @@ export function ColorPicker({ value: c, onChange }: { value: Hsl; onChange: (c: 
         <span className="pin" style={{ left: (c.h / 360) * 100 + '%', top: Math.max(0, Math.min(100, ((94 - c.l) / 86) * 100)) + '%', background: hex }} />
       </div>
       <div className="pkr">
-        <span className="px pksw" role="img" aria-label={'Your color, ' + hex} style={{ '--face': hex } as CSSProperties} />
+        <span className="px pksw" role="img" aria-label={t('Your color, {hex}', { hex })} style={{ '--face': hex } as CSSProperties} />
         <div className="pks">
           {rows.map(([label, key, max, stops]) => (
             <label className="pkl" key={key}><span>{label}</span><input type="range" min={0} max={max} step={1} value={c[key]} style={bar(stops)} onChange={(e) => onChange({ ...c, [key]: +e.target.value })} /></label>

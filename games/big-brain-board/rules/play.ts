@@ -21,7 +21,7 @@ export type Question = {
   buzz: Buzz[];
   /** Buzzes before this index no longer block anyone (buzzers were reopened). */
   from: number;
-  /** Key: side id, "b0", "b1"... for one buzz, or the player id for "Everyone types" (side id in the final: one bet, one mark). */
+  /** Key: side id, or "b0", "b1"... for one buzz. */
   marks: Record<string, Mark>;
   /** Key: side id. For "Everyone types" the player id, so everyone on a team has their own answer. */
   answers: Record<string, string>;
@@ -80,8 +80,9 @@ export function eachTile(b: Board, fn: (t: Tile, c: number, r: number) => void) 
   b.cats.slice(0, b.cols).forEach((cat, c) => cat.cells.slice(0, b.rows).forEach((t, r) => fn(t, c, r)));
 }
 
-export function tileOf(quiz: Quiz, play: Play, q: Pick<Question, 'at' | 'c' | 'r'>): Tile {
-  if (q.at === 'fin') return quiz.last!;
+/** The question as it is played. In the final a team has one bet, so "Everyone types" becomes one answer per team. */
+export function tileOf(room: Room, quiz: Quiz, play: Play, q: Pick<Question, 'at' | 'c' | 'r'>): Tile {
+  if (q.at === 'fin') return quiz.last!.all && isTeams(room.settings, bigBrainBoard) ? { ...quiz.last!, all: undefined, team: true } : quiz.last!;
   const cat = quiz.boards[play.board]!.cats[q.c]!;
   return q.at === 'ex' ? cat.ex! : cat.cells[q.r]!;
 }
@@ -128,7 +129,7 @@ export function maxBet(room: Room, play: Play, quiz: Quiz, side: string): number
 
 /** "The Pizza!" and "pizza" are the same word. For anything trickier the game host has the last word. */
 export const wordOf = (t: string) => t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\u00df/g, 'ss').trim()
-  .replace(/^(the|a|an)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
+  .replace(/^(the|a|an|der|die|das|den|ein|eine|einen)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
 
 /** How long "Who starts?" hops, and which side is lit after `ms`. The same on every screen. */
 export const spinMs = (sides: number) => { let ms = 0; for (let i = 0; i < sides * 4; i++) ms += 70 + i * 14; return ms; };

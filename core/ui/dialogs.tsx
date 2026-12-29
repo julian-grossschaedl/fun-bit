@@ -1,8 +1,9 @@
 'use client';
 // The pop-ups of the lobby: sound, kick, leave, move players, countdown.
+import { LANGS, setLang, t, useLang } from '../i18n/lang';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { GameInfo } from '../game-contract';
-import { teamCount, teamIndex } from '../room/room';
+import { outsider, teamCount, teamIndex } from '../room/room';
 import type { Player, RoomAction } from '../room/types';
 import type { RoomView } from '../room/view';
 import { Avatar, Icon } from './pixels';
@@ -25,7 +26,7 @@ export function Dialog({ label, className = '', panel = '', onClose, children }:
   );
 }
 
-export const CloseButton = ({ onClick, label = 'Close' }: { onClick: () => void; label?: string }) => (
+export const CloseButton = ({ onClick, label = t('Close') }: { onClick: () => void; label?: string }) => (
   <button type="button" className="px btn small plain sq" aria-label={label} onClick={onClick}><span><Icon name="close" /></span></button>
 );
 
@@ -33,9 +34,24 @@ export function Switch({ on, off = false, label, onFlip }: { on: boolean; off?: 
   const lit = on && !off;
   return (
     <button type="button" role="switch" className={'px switch pf' + (lit ? ' on' : '')} aria-checked={lit} aria-label={label} disabled={off} onClick={onFlip}>
-      <span className="knob" /><span className="swt">{lit ? 'On' : 'Off'}</span>
+      <span className="knob" /><span className="swt">{lit ? t('On') : t('Off')}</span>
     </button>
   );
+}
+
+/** Every device has its own language. The names of the languages are never translated. */
+export function LangSwitch() {
+  const now = useLang();
+  return (
+    <div className="seg" role="group" aria-label={t('Language')}>
+      {LANGS.map(([key, name]) => <button key={key} type="button" lang={key} className={'px btn small ' + (now === key ? 'yellow on' : 'plain')} aria-pressed={now === key} onClick={() => setLang(key)}>{now === key && <span><Icon name="check" /></span>}<span>{name}</span></button>)}
+    </div>
+  );
+}
+/** The button for the settings of this device: sound and language. */
+export function OwnSettingsButton({ onClick }: { onClick: () => void }) {
+  const s = useSound();
+  return <button type="button" className="px btn small plain sq mute" aria-label={t('Your settings')} title={t('Your settings')} onClick={onClick}><span><Icon name={s.mute || !s.vol ? 'soundOff' : 'gear'} /></span></button>;
 }
 
 const SOUND_ROWS: [SoundKind, string, string][] = [
@@ -48,25 +64,26 @@ const SOUND_ROWS: [SoundKind, string, string][] = [
 export function SoundDialog({ onClose }: { onClose: () => void }) {
   const s = useSound(), wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   return (
-    <Dialog label="Sound" className="sndo" panel="dlg fixd" onClose={onClose}>
-      <div className="dh"><div className="dt"><h2 className="pf">Sound</h2><p>Only changes what you hear.</p></div><CloseButton onClick={onClose} /></div>
+    <Dialog label={t('Your settings')} className="sndo" panel="dlg fixd" onClose={onClose}>
+      <div className="dh"><div className="dt"><h2 className="pf">{t('Your settings')}</h2><p>{t('Only for you, on this device.')}</p></div><CloseButton onClick={onClose} /></div>
       <div className="dbody">
-        <div className="srow"><div className="sl"><h3 className="pf">All sound</h3></div><div className="sc">
-          <Switch label="All sound" on={!s.mute} onFlip={() => { setSound({ mute: !s.mute }); play('pick'); }} />
+        <div className="srow"><div className="sl"><h3 className="pf">{t('Language')}</h3></div><div className="sc"><LangSwitch /></div></div>
+        <div className="srow"><div className="sl"><h3 className="pf">{t('All sound')}</h3></div><div className="sc">
+          <Switch label={t('All sound')} on={!s.mute} onFlip={() => { setSound({ mute: !s.mute }); play('pick'); }} />
         </div></div>
-        <div className="srow"><div className="sl"><h3 className="pf">Volume</h3><p>{s.mute ? 'Off' : s.vol + '%'}</p></div><div className="sc">
-          <label className="pkl volr"><span className="sr">Volume</span>
+        <div className="srow"><div className="sl"><h3 className="pf">{t('Volume')}</h3><p>{s.mute ? t('Off') : s.vol + '%'}</p></div><div className="sc">
+          <label className="pkl volr"><span className="sr">{t('Volume')}</span>
             <input type="range" min="0" max="100" step="5" value={s.vol} style={{ background: `linear-gradient(90deg,#FFD23F ${s.mute ? 0 : s.vol}%,#fff 0)` }}
               onChange={(e) => { setSound({ vol: +e.target.value, mute: false }); clearTimeout(wait.current); wait.current = setTimeout(() => play('right'), 160); }} />
           </label>
         </div></div>
         {SOUND_ROWS.map(([key, label, help]) => (
-          <div className="srow" key={key}><div className="sl"><h3 className="pf">{label}</h3><p>{help}</p></div><div className="sc">
-            <Switch label={label} on={s.snd[key]} off={s.mute} onFlip={() => setSound({ snd: { ...s.snd, [key]: !s.snd[key] } })} />
+          <div className="srow" key={key}><div className="sl"><h3 className="pf">{t(label)}</h3><p>{t(help)}</p></div><div className="sc">
+            <Switch label={t(label)} on={s.snd[key]} off={s.mute} onFlip={() => setSound({ snd: { ...s.snd, [key]: !s.snd[key] } })} />
           </div></div>
         ))}
       </div>
-      <div className="df"><button type="button" className="px btn" onClick={onClose}><span>Done</span></button></div>
+      <div className="df"><button type="button" className="px btn" onClick={onClose}><span>{t('Done')}</span></button></div>
     </Dialog>
   );
 }
@@ -75,47 +92,47 @@ const wide: CSSProperties = { width: '100%' }, half: CSSProperties = { flex: 1 }
 
 export function KickDialog({ player, onKeep, onKick }: { player: Player; onKeep: () => void; onKick: () => void }) {
   return (
-    <Dialog label="Kick player" onClose={onKeep}>
+    <Dialog label={t('Kick player')} onClose={onKeep}>
       <Avatar look={player.look} bob style={{ width: 88, height: 110 }} />
-      <h2 className="pf" style={{ fontSize: 48 }}>Kick {player.name}?</h2>
-      <p style={{ fontSize: 18 }}>{player.name} leaves the lobby and frees up a spot.</p>
+      <h2 className="pf" style={{ fontSize: 48 }}>{t('Kick {name}?', { name: player.name })}</h2>
+      <p style={{ fontSize: 18 }}>{t('{name} leaves the lobby and frees up a spot.', { name: player.name })}</p>
       <div className="df" style={wide}>
-        <button type="button" className="px btn plain" onClick={onKeep} style={half}><span>Keep</span></button>
-        <button type="button" className="px btn leave" onClick={onKick} style={half}><span>Kick</span></button>
+        <button type="button" className="px btn plain" onClick={onKeep} style={half}><span>{t('Keep')}</span></button>
+        <button type="button" className="px btn leave" onClick={onKick} style={half}><span>{t('Kick')}</span></button>
       </div>
     </Dialog>
   );
 }
 
-export function LeaveDialog({ note, title = 'Leave the lobby?', onStay, onLeave }: { note: string; title?: string; onStay: () => void; onLeave: () => void }) {
+export function LeaveDialog({ note, title = t('Leave the lobby?'), onStay, onLeave }: { note: string; title?: string; onStay: () => void; onLeave: () => void }) {
   return (
-    <Dialog label="Leave" onClose={onStay}>
+    <Dialog label={t('Leave')} onClose={onStay}>
       <h2 className="pf" style={{ fontSize: 48 }}>{title}</h2>
       <p style={{ fontSize: 18 }}>{note}</p>
       <div className="df" style={wide}>
-        <button type="button" className="px btn plain" onClick={onStay} style={half}><span>Stay</span></button>
-        <button type="button" className="px btn leave" onClick={onLeave} style={half}><span>Leave</span></button>
+        <button type="button" className="px btn plain" onClick={onStay} style={half}><span>{t('Stay')}</span></button>
+        <button type="button" className="px btn leave" onClick={onLeave} style={half}><span>{t('Leave')}</span></button>
       </div>
     </Dialog>
   );
 }
 
 export function MoveDialog({ view, game, send, onClose }: { view: RoomView; game: GameInfo; send: (a: RoomAction) => void; onClose: () => void }) {
-  const isHost = view.me === view.hostId, count = teamCount(view.settings, game), title = isHost ? 'Move players' : 'Switch team';
-  const rows = view.players.filter((p) => p.id !== view.gameHost && (isHost || p.id === view.me));
+  const isHost = view.me === view.hostId, count = teamCount(view.settings, game), title = isHost ? t('Move players') : t('Switch team');
+  const rows = view.players.filter((p) => p.id !== outsider(view, game) && (isHost || p.id === view.me));
   return (
     <Dialog label={title} panel="dlg fixd" onClose={onClose}>
-      <div className="dh"><div className="dt"><h2 className="pf">{title}</h2><p>{isHost ? 'Pick a team for everyone.' : 'Pick the team you want to play for.'}</p></div><CloseButton onClick={onClose} /></div>
+      <div className="dh"><div className="dt"><h2 className="pf">{title}</h2><p>{isHost ? t('Pick a team for everyone.') : t('Pick the team you want to play for.')}</p></div><CloseButton onClick={onClose} /></div>
       <div className="dbody"><ul className="mvl">
         {rows.map((p) => {
-          const at = teamIndex(view.teamOf, p.id, count), label = p.id === view.me ? p.name + ' (you)' : p.name;
+          const at = teamIndex(view.teamOf, p.id, count), label = p.id === view.me ? t('{name} (you)', { name: p.name }) : p.name;
           return (
             <li className="mv" key={p.id}>
               <div className="mvn"><Avatar look={p.look} /><strong>{label}</strong></div>
               <div className="mvt" role="group" aria-label={label}>
                 {game.teamNames.slice(0, count).map((name, i) => (
                   <button key={name} type="button" className={'px btn small' + (i === at ? ' tm' + i : ' plain')} aria-pressed={i === at} onClick={() => send({ type: 'team', player: p.id, team: i })}>
-                    {i === at && <span><Icon name="check" /></span>}<span>{name}</span>
+                    {i === at && <span><Icon name="check" /></span>}<span>{t(name)}</span>
                   </button>
                 ))}
               </div>
@@ -123,7 +140,7 @@ export function MoveDialog({ view, game, send, onClose }: { view: RoomView; game
           );
         })}
       </ul></div>
-      <div className="df"><button type="button" className="px btn" onClick={onClose}><span>Done</span></button></div>
+      <div className="df"><button type="button" className="px btn" onClick={onClose}><span>{t('Done')}</span></button></div>
     </Dialog>
   );
 }
@@ -131,11 +148,11 @@ export function MoveDialog({ view, game, send, onClose }: { view: RoomView; game
 /** 3, 2, 1. After that the game screen opens. */
 export function StartDialog({ game, tick, isHost, onBack }: { game: GameInfo; tick: number; isHost: boolean; onBack: () => void }) {
   return (
-    <Dialog label="Game starting">
+    <Dialog label={t('Game starting')}>
       <div className="shot" style={wide}><img src={game.art} alt="" /></div>
-      <h2 className="pf" style={{ fontSize: 48 }}>{game.title}</h2>
+      <h2 className="pf" style={{ fontSize: 48 }}>{t(game.title)}</h2>
       <p className="pf big3" aria-live="assertive">{Math.max(1, tick)}</p>
-      {isHost && <button type="button" className="px btn yellow" onClick={onBack}><span>Back to lobby</span></button>}
+      {isHost && <button type="button" className="px btn yellow" onClick={onBack}><span>{t('Back to lobby')}</span></button>}
     </Dialog>
   );
 }

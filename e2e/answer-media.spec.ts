@@ -19,7 +19,7 @@ const tall = async (page: Page) => Buffer.from(await page.evaluate(() => {
   return c.toDataURL('image/png').split(',')[1]!;
 }), 'base64');
 /** A short real video, recorded by the browser itself. */
-const webm = async (page: Page) => Buffer.from(await page.evaluate(() => new Promise<string>((done) => {
+const record = async (page: Page) => Buffer.from(await page.evaluate(() => new Promise<string>((done) => {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, parts: Blob[] = [], r = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' });
   c.width = 320; c.height = 180;
   const t = setInterval(() => { x.fillStyle = `hsl(${Date.now() % 360} 80% 50%)`; x.fillRect(0, 0, 320, 180); }, 50);
@@ -28,6 +28,11 @@ const webm = async (page: Page) => Buffer.from(await page.evaluate(() => new Pro
   r.start();
   setTimeout(() => r.stop(), 1500);
 })), 'base64');
+/** A browser that has just started sometimes records a video without a single picture, which nothing can play. */
+async function webm(page: Page): Promise<Buffer> {
+  for (let i = 0; i < 5; i++) { const b = await record(page); if (b.length > 1000) return b; }
+  throw new Error('The browser did not record a video.');
+}
 
 test('a picture, a sound and a video that appear with the answer', async ({ browser }) => {
   test.setTimeout(180_000);

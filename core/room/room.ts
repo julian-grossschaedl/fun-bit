@@ -52,7 +52,9 @@ export function gameHostId(room: Pick<Room, 'players' | 'settings' | 'hostId'>):
   return typeof chosen === 'string' && room.players.some((p) => p.id === chosen) ? chosen : room.hostId;
 }
 
-export const isTeams = (settings: Settings, game: GameInfo) => settingValue(game, settings, 'mode') === 'teams';
+export const isTeams = (settings: Settings, game: GameInfo) => !!game.allTeams || settingValue(game, settings, 'mode') === 'teams';
+/** Who has no team because they run the game. Empty when everyone plays. */
+export const outsider = (room: Pick<Room, 'players' | 'settings' | 'hostId'>, game: GameInfo) => (game.allTeams ? '' : gameHostId(room));
 export const teamCount = (settings: Settings, game: GameInfo) => Number(settingValue(game, settings, 'teams'));
 
 /** Team index of a player, or null. Teams that no longer exist do not count. */
@@ -80,8 +82,12 @@ export function startProblem(
   const own = game.problem?.(n, (key) => settingValue(game, room.settings, key), content);
   if (own) return own;
   if (teams) {
-    const count = teamCount(room.settings, game), gameHost = gameHostId(room);
-    const at = room.players.filter((p) => p.id !== gameHost).map((p) => teamIndex(room.teamOf, p.id, count));
+    const count = teamCount(room.settings, game), outside = outsider(room, game);
+    if (game.allTeams) {
+      const teamOf = Object.values(fillTeams(room, count, '')), size = Array.from({ length: count }, (_, i) => teamOf.filter((t) => t === i).length);
+      if (size.includes(1)) return 'Every team needs at least 2 players. Move players or play with fewer teams.';
+    }
+    const at = room.players.filter((p) => p.id !== outside).map((p) => teamIndex(room.teamOf, p.id, count));
     const filled = new Set(at.filter((t) => t !== null)).size, homeless = at.filter((t) => t === null).length;
     if (filled + homeless < 2) return 'You need players in at least 2 teams.';
   }
@@ -113,11 +119,11 @@ function without(room: Room, id: string): Room | null {
 }
 
 /** Players without a team go to the smallest one. */
-function fillTeams(room: Room, count: number): Record<string, number> {
-  const teamOf: Record<string, number> = {}, size: number[] = Array(count).fill(0), gameHost = gameHostId(room);
+function fillTeams(room: Pick<Room, 'players' | 'teamOf'>, count: number, outside: string): Record<string, number> {
+  const teamOf: Record<string, number> = {}, size: number[] = Array(count).fill(0);
   const homeless: string[] = [];
   for (const { id } of room.players) {
-    if (id === gameHost) continue;
+    if (id === outside) continue;
     const t = teamIndex(room.teamOf, id, count);
     if (t === null) homeless.push(id); else { teamOf[id] = t; size[t]!++; }
   }
@@ -133,7 +139,7 @@ function fillTeams(room: Room, count: number): Record<string, number> {
 function settle(before: Room, after: Room | null, now: number, ctx: RoomContext): Room | null {
   const game = ctx.game(before.game), rules = ctx.rules(before.game);
   if (!after || !before.play || !game || !rules) return after;
-  const room = isTeams(after.settings, game) ? { ...after, teamOf: fillTeams(after, teamCount(after.settings, game)) } : after;
+  const room = isTeams(after.settings, game) ? { ...after, teamOf: fillTeams(after, teamCount(after.settings, game), outsider(after, game)) } : after;
   const play = rules.members(before, room, ctx.content, now, ctx.rng);
   return { ...room, play, startAt: play ? room.startAt : null };
 }
@@ -185,14 +191,14 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
         if (action.player !== playerId) hostOnly();
         teamsOnly();
         if (!isHere(action.player)) throw new RuleError('That player is gone.');
-        if (action.player === gameHostId(room)) throw new RuleError('The game host has no team.');
+        if (action.player === outsider(room, game)) throw new RuleError('The game host has no team.');
         if (action.team >= teamCount(room.settings, game)) throw new RuleError('That team does not exist.');
         return { ...room, teamOf: { ...room.teamOf, [action.player]: action.team } };
       case 'shuffle': {
         hostOnly();
         teamsOnly();
-        const count = teamCount(room.settings, game), gameHost = gameHostId(room);
-        const crew = shuffled(room.players.filter((p) => p.id !== gameHost), ctx.rng);
+        const count = teamCount(room.settings, game), outside = outsider(room, game);
+        const crew = shuffled(room.players.filter((p) => p.id !== outside), ctx.rng);
         return { ...room, teamOf: Object.fromEntries(crew.map((p, i) => [p.id, i % count])) };
       }
       case 'kick':
@@ -205,7 +211,7 @@ export function applyRoom(room: Room, action: RoomAction, playerId: string, now:
         hostOnly();
         const problem = startProblem(room, game, room.content);
         if (problem) throw new RuleError(problem);
-        const teamOf = isTeams(room.settings, game) ? fillTeams(room, teamCount(room.settings, game)) : room.teamOf;
+        const teamOf = isTeams(room.settings, game) ? fillTeams(room, teamCount(room.settings, game), outsider(room, game)) : room.teamOf;
         const next = { ...room, teamOf, startAt: now + COUNTDOWN_MS };
         return { ...next, play: ctx.rules(room.game)?.create(next, ctx.content, ctx.rng) ?? null };
       }

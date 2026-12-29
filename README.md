@@ -1,7 +1,8 @@
 # Fun Bit
 
 A party quiz website. Up to 12 people join a room with a code from their own phone or computer.
-Two games: **Big Brain Board** and **Who's Cheating?** ([rules](docs/games/whos-cheating.md)).
+Three games: **Big Brain Board**, **Who's Cheating?** ([rules](docs/games/whos-cheating.md)) and **Wavelength** ([rules](docs/games/wavelength.md)).
+In English and German; everyone picks their own language.
 
 It is online at https://fun-bit-sigma.vercel.app. Everyone can host a party there, nothing to install.
 

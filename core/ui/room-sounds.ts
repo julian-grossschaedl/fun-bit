@@ -12,7 +12,7 @@ export function useButtonSounds() {
       const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.party button, .party label.btn') : null;
       if (!b || b.matches(':disabled, .buzz, .rx')) return;
       const label = b.getAttribute('aria-label') ?? b.textContent ?? '';
-      play(/^(Close|Cancel|Done|Back|Keep|Stay)\b/.test(label.trim()) ? 'close' : b.matches('[aria-pressed], [role=switch]') ? 'select' : 'tap');
+      play(/^(Close|Cancel|Done|Back|Keep|Stay|Schließen|Abbrechen|Fertig|Zurück|Behalten|Bleiben)(?!\p{L})/u.test(label.trim()) ? 'close' : b.matches('[aria-pressed], [role=switch]') ? 'select' : 'tap');
     };
     // Before the button does its work, because it may be gone afterwards.
     document.addEventListener('click', click, true);

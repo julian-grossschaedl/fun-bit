@@ -42,6 +42,9 @@ Phases 2 and 3 were built before phase 1, because the user wanted to see and use
 - **2026-12-29** Drag and drop (decisions 44 to 46): players into teams in the lobby, questions within a column in the board maker.
   Shared helper `core/ui/drag.ts`, browser test `e2e/drag.spec.ts`. Also fixed: a reload right after "Use this quiz" could lock the quiz.
 - **2026-12-29** Calmer game screens (decisions 47 to 50): shared bar and menu (`core/ui/game-bar.tsx`), fewer texts, signs for who has answered or voted.
+- **2026-12-29** Big Brain Board: warnings, one mark per team in "Everyone types", exact answers, "Open it" (decisions 51 to 55).
+- **2026-12-29** Third game "Wavelength" (decisions 56 and 57): `games/wavelength/`, `docs/games/wavelength.md`, `e2e/wavelength.spec.ts`.
+- **2026-12-29** The whole website in German (decisions 58 to 60): `core/i18n/`, a `de.ts` per game, `app/words.test.ts`, `e2e/german.spec.ts`.
 
 ## Still to do
 - The Redis tests (`core/storage/redis.test.ts`) are skipped without a Redis database. Run them, and the browser tests, against one.

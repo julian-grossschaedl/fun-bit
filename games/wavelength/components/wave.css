@@ -1,0 +1,54 @@
+/* Only what party.css does not have. */
+.wl { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 28px 36px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.wl > :first-child { margin-top: auto; }
+.wl > :last-child { margin-bottom: auto; }
+.wl > * { flex: none; }
+.wl p { font-size: 19px; }
+.wlh { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.wlh .av { width: 56px; height: 70px; }
+.wlh .chip { white-space: nowrap; flex: none; }
+.wlt span { font-size: 17px; color: #65557F; }
+.wl .typeit { width: 100%; max-width: 620px; }
+/* The secret number of the clue giver. */
+.party .wlx { --face: #B9A2FF; --side: #8D70EA; --lip: 9px; min-width: 240px; padding: 12px 26px 22px; display: flex; flex-direction: column; align-items: center; font-size: 17px; }
+.wlx strong { font-size: 104px; line-height: .85; font-weight: 400; }
+.wlx small { font-size: 15px; color: #2A1248; }
+.wlh .chip[class*=" tm"] { color: #2A1248; }
+.wlc { --face: #fff; padding: 10px 28px 18px; max-width: 100%; display: flex; flex-direction: column; align-items: center; font-size: 17px; }
+.wlc strong { font-size: 56px; line-height: 1; font-weight: 400; overflow-wrap: anywhere; }
+/* 0 to 10, from cold to warm. */
+.wls { width: 100%; max-width: 860px; }
+.wln { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 8px; }
+.party .wlb { --face: #DCEBFF; --side: #9DBEEA; --lip: 7px; min-height: 74px; padding: 4px 0 11px; display: flex; align-items: center; justify-content: center; font-size: 40px; line-height: 1; touch-action: manipulation; user-select: none; }
+.party .wlb:nth-child(n+5) { --face: #FFE9A8; --side: #E0BC55; }
+.party .wlb:nth-child(n+8) { --face: #FFC3A0; --side: #E08B5C; }
+.party .wlb:not(:disabled, .on):hover { --face: #fff; }
+.party .wlb.on { --face: #FF7AB5; --side: #C93D7E; --b: 8px; }
+.party .wlb.hit { --face: #4FE3B4; --side: #1FA77D; animation: pop .3s steps(4); }
+.party .wlb.hit:not(.on) { --b: 8px; }
+.wle { display: flex; justify-content: space-between; margin-top: 6px; font-size: 15px; color: #4B3E66; }
+.wlr { font-size: clamp(42px, 6cqw, 76px); line-height: .95; animation: pop .3s steps(4); font-weight: 400; }
+.wlr.yes { color: #12734F; }
+.wlr.no { color: #C2155C; }
+
+.tvv .wl { gap: calc(var(--t) * 14); padding-block: calc(var(--t) * 20) calc(var(--t) * 34); }
+.tvv .wl p, .tvv .wl .say2 { font-size: calc(var(--t) * 36); }
+.tvv .wlt span { display: none; }
+.tvv .wlc { font-size: calc(var(--t) * 28); padding-block: calc(var(--t) * 8) calc(var(--t) * 22); }
+.tvv .wlh .av { width: calc(var(--t) * 72); height: calc(var(--t) * 90); }
+.tvv .wlc strong { font-size: calc(var(--t) * 80); }
+.tvv .wls { max-width: 86%; }
+.tvv .wlb { min-height: calc(var(--t) * 104); font-size: calc(var(--t) * 60); }
+.tvv .wle { font-size: calc(var(--t) * 26); margin-top: calc(var(--t) * 6); }
+.tvv .wlr { font-size: calc(var(--t) * 84); }
+
+@container (max-width: 860px) {
+  .wl { padding: 14px 14px 26px; gap: 11px; }
+  .wl .asking { font-size: 36px; }
+  .wlx strong { font-size: 84px; }
+  .wlc strong { font-size: 42px; }
+  /* Two rows, big enough for a thumb. */
+  .wln { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+  .party .wlb { grid-column: span 2; min-height: 60px; font-size: 34px; }
+  .party .wlb:nth-child(7) { grid-column: 2 / span 2; }
+}

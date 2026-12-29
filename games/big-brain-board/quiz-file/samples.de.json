@@ -1,0 +1,483 @@
+[
+ {
+  "id": "a-de",
+  "name": "Unnützes Wissen",
+  "boards": [
+   {
+    "cols": 5,
+    "rows": 5,
+    "cats": [
+     {
+      "name": "Tiere",
+      "cells": [
+       {
+        "q": "Welches Tier soll das sein?",
+        "a": "Ein Pferd. Angeblich.",
+        "p": 100,
+        "m": {
+         "k": "pic",
+         "u": "/art/doodle.png",
+         "n": "terrible-horse.png"
+        }
+       },
+       {
+        "q": "Wie heißt eine Gruppe von Löwen?",
+        "a": "Ein Rudel",
+        "p": 200
+       },
+       {
+        "q": "Welcher Vogel kann rückwärts fliegen?",
+        "a": "Der Kolibri",
+        "p": 300,
+        "hints": [
+         "Er ist winzig.",
+         "Seine Flügel summen."
+        ]
+       },
+       {
+        "q": "Welche Form hat Wombat-Kot?",
+        "a": "Ein Würfel",
+        "p": 400,
+        "all": true
+       },
+       {
+        "q": "Wie viele Herzen hat ein Oktopus?",
+        "a": "Drei",
+        "p": 500
+       }
+      ],
+      "ex": {
+       "q": "Welches Tier macht Muh?",
+       "a": "Eine Kuh",
+       "p": 0
+      }
+     },
+     {
+      "name": "Essen",
+      "cells": [
+       {
+        "q": "Aus welcher Frucht macht man Wein?",
+        "a": "Trauben",
+        "p": 100
+       },
+       {
+        "q": "Woraus besteht Hummus vor allem?",
+        "a": "Kichererbsen",
+        "p": 200
+       },
+       {
+        "q": "Welche Nuss steckt in Marzipan?",
+        "a": "Mandel",
+        "p": 300
+       },
+       {
+        "q": "Welches Gewürz kommt aus Krokusblüten?",
+        "a": "Safran",
+        "p": 400,
+        "mc": true,
+        "opts": [
+         "Paprika",
+         "Kurkuma",
+         "Safran",
+         "Zimt"
+        ],
+        "ok": 2
+       },
+       {
+        "q": "Welche Farbe ist Bananengelb?",
+        "a": "",
+        "p": 500,
+        "color": true,
+        "hex": "#FFE135",
+        "hsl": {
+         "h": 51,
+         "s": 100,
+         "l": 60
+        }
+       }
+      ],
+      "ex": {
+       "q": "Welche Farbe hat eine Tomate?",
+       "a": "",
+       "p": 0,
+       "color": true,
+       "hex": "#E5341F",
+       "hsl": {
+        "h": 6,
+        "s": 79,
+        "l": 51
+       }
+      }
+     },
+     {
+      "name": "Weltraum",
+      "cells": [
+       {
+        "q": "Welcher Planet ist der Sonne am nächsten?",
+        "a": "Merkur",
+        "p": 100
+       },
+       {
+        "q": "Welcher ist der Rote Planet?",
+        "a": "Mars",
+        "p": 200
+       },
+       {
+        "q": "Welcher ist unser größter Planet?",
+        "a": "Jupiter",
+        "p": 300,
+        "mc": true,
+        "opts": [
+         "Saturn",
+         "Jupiter",
+         "Neptun",
+         "Erde"
+        ],
+        "ok": 1,
+        "hints": [
+         "Er hat einen riesigen roten Fleck."
+        ]
+       },
+       {
+        "q": "Welcher Planet dreht sich auf der Seite?",
+        "a": "Uranus",
+        "p": 400
+       },
+       {
+        "q": "Welche große Galaxie ist unserer am nächsten?",
+        "a": "Andromeda",
+        "p": 500
+       }
+      ],
+      "ex": {
+       "q": "Was davon ist im Weltraum?",
+       "a": "",
+       "p": 0,
+       "mc": true,
+       "opts": [
+        "Der Mond",
+        "Mein Sofa",
+        "Belgien"
+       ],
+       "ok": 0
+      }
+     },
+     {
+      "name": "Orte",
+      "cells": [
+       {
+        "q": "Was ist die Hauptstadt von Japan?",
+        "a": "Tokio",
+        "p": 100
+       },
+       {
+        "q": "Welcher Kontinent ist der kälteste?",
+        "a": "Die Antarktis",
+        "p": 200
+       },
+       {
+        "q": "Welcher Ozean ist der größte?",
+        "a": "Der Pazifik",
+        "p": 300
+       },
+       {
+        "q": "Was ist die Hauptstadt von Australien?",
+        "a": "Canberra",
+        "p": 400,
+        "all": true
+       },
+       {
+        "q": "Nenne ein Land, das schon Olympische Spiele hatte.",
+        "a": "Frankreich",
+        "p": 500,
+        "hints": [
+         "Dort steht der Eiffelturm.",
+         "Man spricht dort Französisch.",
+         "Die Hauptstadt ist Paris."
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Dein Körper",
+      "cells": [
+       {
+        "q": "Wie viele Zähne hat ein vollständiges Gebiss?",
+        "a": "32",
+        "p": 100,
+        "all": true
+       },
+       {
+        "q": "Was ist dein größtes Organ?",
+        "a": "Die Haut",
+        "p": 200
+       },
+       {
+        "q": "Wo ist dein kleinster Knochen?",
+        "a": "Im Ohr",
+        "p": 300
+       },
+       {
+        "q": "Wie viele Knochen hat ein Erwachsener?",
+        "a": "206",
+        "p": 400
+       },
+       {
+        "q": "Was bedeutet Sternutation?",
+        "a": "Niesen",
+        "p": 500
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "cols": 3,
+    "rows": 3,
+    "cats": [
+     {
+      "name": "Käse",
+      "cells": [
+       {
+        "q": "Welcher Käse ist für seine Löcher bekannt?",
+        "a": "Emmentaler",
+        "p": 100
+       },
+       {
+        "q": "Welcher Käse kommt auf eine Pizza Margherita?",
+        "a": "Mozzarella",
+        "p": 200
+       },
+       {
+        "q": "Welcher quietschende Käse kommt aus Zypern?",
+        "a": "Halloumi",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Süßes",
+      "cells": [
+       {
+        "q": "Aus welcher Bohne macht man Schokolade?",
+        "a": "Aus der Kakaobohne",
+        "p": 100
+       },
+       {
+        "q": "Was macht Gummibärchen zäh?",
+        "a": "Gelatine",
+        "p": 200
+       },
+       {
+        "q": "Woraus besteht Zuckerwatte?",
+        "a": "Zucker",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Getränke",
+      "cells": [
+       {
+        "q": "Aus welcher Frucht macht man Cider?",
+        "a": "Äpfel",
+        "p": 100
+       },
+       {
+        "q": "Woraus macht man Matcha-Pulver?",
+        "a": "Grüner Tee",
+        "p": 200
+       },
+       {
+        "q": "Woraus sind die Perlen im Bubble Tea?",
+        "a": "Tapioka",
+        "p": 300
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "last": {
+   "topic": "Haie",
+   "q": "Wie viele Knochen hat ein Hai?",
+   "a": "Null",
+   "p": 0,
+   "all": true
+  }
+ },
+ {
+  "id": "b-de",
+  "name": "Snack-Attacke",
+  "boards": [
+   {
+    "cols": 3,
+    "rows": 3,
+    "cats": [
+     {
+      "name": "Käse",
+      "cells": [
+       {
+        "q": "Welcher Käse ist für seine Löcher bekannt?",
+        "a": "Emmentaler",
+        "p": 100
+       },
+       {
+        "q": "Welcher Käse kommt auf eine Pizza Margherita?",
+        "a": "Mozzarella",
+        "p": 200
+       },
+       {
+        "q": "Welcher quietschende Käse kommt aus Zypern?",
+        "a": "Halloumi",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Süßes",
+      "cells": [
+       {
+        "q": "Aus welcher Bohne macht man Schokolade?",
+        "a": "Aus der Kakaobohne",
+        "p": 100
+       },
+       {
+        "q": "Was macht Gummibärchen zäh?",
+        "a": "Gelatine",
+        "p": 200
+       },
+       {
+        "q": "Woraus besteht Zuckerwatte?",
+        "a": "Zucker",
+        "p": 300
+       }
+      ]
+     },
+     {
+      "name": "Getränke",
+      "cells": [
+       {
+        "q": "Aus welcher Frucht macht man Cider?",
+        "a": "Äpfel",
+        "p": 100
+       },
+       {
+        "q": "Woraus macht man Matcha-Pulver?",
+        "a": "Grüner Tee",
+        "p": 200
+       },
+       {
+        "q": "Woraus sind die Perlen im Bubble Tea?",
+        "a": "Tapioka",
+        "p": 300
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "last": {
+   "topic": "Sushi",
+   "q": "Woraus besteht Wasabi außerhalb von Japan meistens?",
+   "a": "Meerrettich",
+   "p": 0,
+   "all": true
+  }
+ },
+ {
+  "id": "c-de",
+  "name": "Teamabend",
+  "boards": [
+   {
+    "cols": 3,
+    "rows": 3,
+    "cats": [
+     {
+      "name": "Beschreib es",
+      "cells": [
+       {
+        "q": "Was ist das?",
+        "a": "Eine Ananas",
+        "p": 100,
+        "pair": true,
+        "w": "Beschreibe eine Ananas. Höchstens drei Wörter!"
+       },
+       {
+        "q": "Was ist das?",
+        "a": "Ein Vulkan",
+        "p": 200,
+        "pair": true,
+        "w": "Beschreibe einen Vulkan, ohne „heiß“ zu sagen."
+       },
+       {
+        "q": "Wer ist das?",
+        "a": "Ein Pirat",
+        "p": 300,
+        "pair": true,
+        "w": "Beschreibe einen Piraten mit einem Wort."
+       }
+      ]
+     },
+     {
+      "name": "Süßes",
+      "cells": [
+       {
+        "q": "Aus welcher Bohne macht man Schokolade?",
+        "a": "Aus der Kakaobohne",
+        "p": 100,
+        "team": true
+       },
+       {
+        "q": "Nenne etwas Süßes, das alle mögen.",
+        "a": "",
+        "p": 200,
+        "match": true
+       },
+       {
+        "q": "Woraus besteht Zuckerwatte?",
+        "a": "Zucker",
+        "p": 300
+       }
+      ],
+      "ex": {
+       "q": "Nenne eine Farbe.",
+       "a": "",
+       "p": 0,
+       "match": true
+      }
+     },
+     {
+      "name": "Getränke",
+      "cells": [
+       {
+        "q": "Nenne ein heißes Getränk.",
+        "a": "",
+        "p": 100,
+        "match": true
+       },
+       {
+        "q": "Woraus macht man Matcha-Pulver?",
+        "a": "Grüner Tee",
+        "p": 200
+       },
+       {
+        "q": "Woraus sind die Perlen im Bubble Tea?",
+        "a": "Tapioka",
+        "p": 300,
+        "team": true
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "last": {
+   "topic": "Teamwork",
+   "q": "Wie viele Spieler hat ein Fußballteam auf dem Feld?",
+   "a": "Elf",
+   "p": 0,
+   "all": true
+  }
+ }
+]

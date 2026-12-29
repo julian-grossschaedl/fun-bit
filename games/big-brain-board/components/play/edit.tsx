@@ -1,5 +1,6 @@
 'use client';
 // The game host changes questions while the game runs.
+import { t as tr } from '@/core/i18n/lang';
 import { useState } from 'react';
 import { changeQuestion, uploadMedia } from '@/core/realtime/client';
 import { CloseButton, Dialog } from '@/core/ui/dialogs';
@@ -26,23 +27,23 @@ export function EditList({ g, edit, onPick, onClose }: { g: G; edit: Edit; onPic
     const has = written(t ?? undefined), kind = KIND[t ? kindOf(t) : 'buzz']!;
     return (
       <li key={label}><button type="button" className={'px edr' + (note ? ' done' : '')} onClick={() => onPick(w)}>
-        <strong className="pf">{label}</strong><span className="edq">{has ? t!.q : 'Empty'}</span>{note && <span className="edn">{note}</span>}{has && <Icon name={kind.icon} />}
+        <strong className="pf">{label}</strong><span className="edq">{has ? t!.q : tr('Empty')}</span>{note && <span className="edn">{note}</span>}{has && <Icon name={kind.icon} />}
       </button></li>
     );
   };
   return (
-    <Dialog label="Edit questions" panel="dlg" onClose={onClose}>
-      <div className="dh"><div className="dt"><h2 className="pf">Edit questions</h2><p>Only you can see this. Changes count at once.</p></div><CloseButton onClick={onClose} /></div>
+    <Dialog label={tr('Edit questions')} panel="dlg" onClose={onClose}>
+      <div className="dh"><div className="dt"><h2 className="pf">{tr('Edit questions')}</h2><p>{tr('Only you can see this. Changes count at once.')}</p></div><CloseButton onClick={onClose} /></div>
       <div className="dbody edl">
         {edit.cols.map((col, c) => (
           <section key={c}><h3 className="pf">{play.cols[c]?.name}</h3>
             <ul>
-              {col.ex && written(col.ex) && row({ at: 'ex', board, c, r: 0 }, col.ex, 'Example')}
-              {col.tiles.map((t, r) => row({ at: 'tile', board, c, r }, t, String(t.p), play.cols[c]?.tiles[r]?.state === 'used' ? 'Played' : ''))}
+              {col.ex && written(col.ex) && row({ at: 'ex', board, c, r: 0 }, col.ex, tr('Example'))}
+              {col.tiles.map((t, r) => row({ at: 'tile', board, c, r }, t, String(t.p), play.cols[c]?.tiles[r]?.state === 'used' ? tr('Played') : ''))}
             </ul>
           </section>
         ))}
-        <section><h3 className="pf">Final question</h3><ul>{row({ at: 'fin', board, c: 0, r: 0 }, edit.last, 'Final')}</ul></section>
+        <section><h3 className="pf">{tr('Final question')}</h3><ul>{row({ at: 'fin', board, c: 0, r: 0 }, edit.last, tr('Final'))}</ul></section>
       </div>
     </Dialog>
   );
@@ -64,11 +65,11 @@ export function EditQuestion({ g, edit, where: w, onClose }: { g: G; edit: Edit;
         const m = t[key];
         if (!m?.u.startsWith('data:')) continue;
         const res = await uploadMedia(view.code, m.k, await (await fetch(m.u)).blob());
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) return setError(tr(res.error));
         sent[key] = { ...m, u: res.data.url };
       }
       const res = await changeQuestion(view.code, { ...w, tile: sent });
-      if (!res.ok) return setError(res.error);
+      if (!res.ok) return setError(tr(res.error));
       // The quiz on this device gets the change too. It keeps its own copy of pictures and sounds that stayed the same.
       await patchQuiz(view.content.id, (quiz) => {
         const mine = tileAt(quiz, w), next = { ...t };
@@ -77,15 +78,15 @@ export function EditQuestion({ g, edit, where: w, onClose }: { g: G; edit: Edit;
       }).catch(() => {});
       onClose();
     } catch {
-      setError('That did not work. Try again.');
+      setError(tr('That did not work. Try again.'));
     } finally {
       setBusy(false);
     }
   };
   return (
     <TileEditor tile={t} where={w.at === 'fin' ? 'final' : w.at === 'ex' ? 'example' : 'tile'} teams={g.teams}
-      title={w.at === 'fin' ? 'Final question' : play.cols[w.c]?.name ?? ''}
-      position={open ? 'Players are on this question right now' : w.at === 'fin' ? 'Comes after the last board' : w.at === 'ex' ? 'Example question, no points' : `Board ${w.board + 1}, row ${w.r + 1}`}
+      title={w.at === 'fin' ? tr('Final question') : play.cols[w.c]?.name ?? ''}
+      position={open ? tr('Players are on this question right now') : w.at === 'fin' ? tr('Comes after the last board') : w.at === 'ex' ? tr('Example question, no points') : (tr('Board {n}, row {r}', { n: w.board + 1, r: w.r + 1 }))}
       onChange={(fn) => setT(fn)} onClose={onClose} live={{ open, dirty: t !== old, busy, error, onSave: () => void save() }} />
   );
 }

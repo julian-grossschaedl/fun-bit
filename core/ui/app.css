@@ -124,3 +124,20 @@ body { margin: 0; background: #3F8DFB; }
   .ask .df .mainb { flex: 1 1 auto; margin-left: 0; }
   .ans.own strong { font-size: 28px; }
 }
+
+/* "2 players are still answering": takes the place of the buttons until the game host decides (decision 51). */
+.sure { display: flex; flex-direction: column; gap: 10px; flex: none; text-align: center; }
+.sure > strong { font-size: 28px; font-weight: 400; color: #A3143A; }
+.party .ask .sure .btn { flex: 1; }
+
+/* The page is built in English. Someone with German sees it only once it is translated. */
+html[data-wait] body { visibility: hidden; }
+.langs { display: flex; justify-content: flex-end; padding: 12px 16px 0; position: relative; z-index: 2; }
+.dh > .seg { flex: none; margin-left: auto; }
+
+/* Three games fill a row, so the sign below them is a flat one and nobody has to scroll. */
+@container (min-width: 861px) {
+  .soonb { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 18px; }
+  .soonb img { width: 170px; height: 78px; min-height: 0; flex: none; }
+  .soonb strong { margin-top: 0; }
+}

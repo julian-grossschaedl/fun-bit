@@ -1,5 +1,6 @@
 'use client';
 // The "write a question" window of the board maker.
+import { t as tr } from '@/core/i18n/lang';
 import { useEffect, useState, type ReactNode } from 'react';
 import { mediaProblem, TYPES, type MediaKind } from '@/core/media/limits';
 import { Dialog } from '@/core/ui/dialogs';
@@ -17,7 +18,7 @@ export const KINDS: [Kind, string, IconName][] = [
 const HELP: Record<Kind, string> = {
   buzz: 'The first player to buzz gets to answer.',
   first: 'Everyone sees the question at once. Whoever picked the tile answers first. If that is wrong, the buzzers open for everyone else.',
-  all: 'Every player types an answer. Only the game host sees them. In teams too: every right or wrong answer counts for the team.',
+  all: 'Every player types an answer. Only the game host sees them. In teams you see all answers of a team and mark the team once, right or wrong. In the final each team agrees on one answer.',
   mc: 'Every player picks one choice. The points are added automatically.',
   color: 'Every player mixes a color. The closest one gets the points automatically.',
   pair: 'One random player per team writes a clue. You check it, then show it to the rest of the team. They have to answer.',
@@ -63,9 +64,9 @@ function MediaPicker({ label, alt, media, onChange }: { label: string; alt: stri
     e.target.value = ''; // so the same file can be picked again
     if (!f) return;
     const problem = mediaProblem(k, f.type, f.size);
-    setError(problem);
+    setError(problem && tr(problem));
     if (problem) return;
-    try { onChange({ k, u: await readFile(f), n: f.name.slice(0, 80) }); } catch { setError('This file could not be read.'); }
+    try { onChange({ k, u: await readFile(f), n: f.name.slice(0, 80) }); } catch { setError(tr('This file could not be read.')); }
   };
   return (
     <>
@@ -74,12 +75,12 @@ function MediaPicker({ label, alt, media, onChange }: { label: string; alt: stri
           {media.k === 'pic' && <img className="mimg" src={media.u} alt={alt} />}
           {media.k === 'snd' && <audio controls src={media.u} />}
           {media.k === 'vid' && <video controls playsInline src={media.u} />}
-          <span className="qn"><strong className="pf">{MEDIA.find(([k]) => k === media.k)![1]}</strong><span>{media.n}</span></span>
-          <button type="button" className="px btn small plain" onClick={() => onChange(null)}><span>Remove</span></button>
+          <span className="qn"><strong className="pf">{tr(MEDIA.find(([k]) => k === media.k)![1])}</strong><span>{media.n}</span></span>
+          <button type="button" className="px btn small plain" onClick={() => onChange(null)}><span>{tr('Remove')}</span></button>
         </div>
       ) : (
         <div className="brow med" role="group" aria-label={label}>
-          {MEDIA.map(([k, name, icon]) => <label key={k} className="px btn small plain"><input type="file" className="sr" accept={TYPES[k].join(',')} onChange={add(k)} /><span><Icon name={icon} /></span><span>{name}</span></label>)}
+          {MEDIA.map(([k, name, icon]) => <label key={k} className="px btn small plain"><input type="file" className="sr" accept={TYPES[k].join(',')} onChange={add(k)} /><span><Icon name={icon} /></span><span>{tr(name)}</span></label>)}
         </div>
       )}
       {error && <p className="err" role="alert"><Icon name="alert" /><span>{error}</span></p>}
@@ -93,19 +94,19 @@ function KindPicker({ kind, final, locked, onPick }: { kind: Kind; final: boolea
   if (!open) return (
     <div className="px mcard kcard">
       <Icon name={icon} s={3} />
-      <span className="kt"><strong className="pf">{name}</strong><span>{HELP[kind]}</span></span>
-      {!locked && <button type="button" className="px btn small sky" onClick={() => setOpen(true)}><span>Change type</span></button>}
+      <span className="kt"><strong className="pf">{tr(name)}</strong><span>{tr(HELP[kind])}</span></span>
+      {!locked && <button type="button" className="px btn small sky" onClick={() => setOpen(true)}><span>{tr('Change type')}</span></button>}
     </div>
   );
   return (
-    <div role="group" aria-label="How do people answer?">
+    <div role="group" aria-label={tr('How do people answer?')}>
       {GROUPS.filter(([, list]) => !final || list.includes('all')).map(([title, list]) => (
         <div className="kgroup" key={title}>
-          {!final && <div className="lab"><span>{title}</span></div>}
+          {!final && <div className="lab"><span>{tr(title)}</span></div>}
           <div className="kcards">
             {KINDS.filter(([k]) => list.includes(k) && !(final && isLive(k))).map(([k, label, pic]) => (
-              <button key={k} type="button" className={'px opt' + (k === kind ? ' mine' : '')} aria-label={label} aria-pressed={k === kind} onClick={() => { if (k !== kind) onPick(k); setOpen(false); }}>
-                <Icon name={pic} s={3} /><span className="kt"><strong className="pf">{label}</strong><span>{SHORT[k]}</span></span>
+              <button key={k} type="button" className={'px opt' + (k === kind ? ' mine' : '')} aria-label={tr(label)} aria-pressed={k === kind} onClick={() => { if (k !== kind) onPick(k); setOpen(false); }}>
+                <Icon name={pic} s={3} /><span className="kt"><strong className="pf">{tr(label)}</strong><span>{tr(SHORT[k])}</span></span>
               </button>
             ))}
           </div>
@@ -149,24 +150,24 @@ export function TileEditor({ tile: t, where, title, position, teams, onChange, o
 
   const problem = problemOf(t), extraCount = hints.filter((h) => h.trim()).length + (t.time === undefined ? 0 : 1);
   const tabs: [Tab, string, IconName, ReactNode][] = [
-    ['question', 'Question', 'bubble', t.q.trim() && <Icon name="check" />],
-    ['answer', 'Answer', KINDS.find(([k]) => k === kind)![2], t.q.trim() && (problem ? <Icon name="alert" /> : <Icon name="check" />)],
-    ['extras', 'Extras', 'bulb', extraCount > 0 && `(${extraCount})`],
+    ['question', tr('Question'), 'bubble', t.q.trim() && <Icon name="check" />],
+    ['answer', tr('Answer'), KINDS.find(([k]) => k === kind)![2], t.q.trim() && (problem ? <Icon name="alert" /> : <Icon name="check" />)],
+    ['extras', tr('Extras'), 'bulb', extraCount > 0 && `(${extraCount})`],
   ];
 
   return (
-    <Dialog label="Write a question" panel="dlg" onClose={live?.dirty ? undefined : onClose}>
+    <Dialog label={tr('Write a question')} panel="dlg" onClose={live?.dirty ? undefined : onClose}>
       <div className="dh">
         <div className="dt"><h2 className="pf">{title}</h2><p>{position}</p></div>
         {where === 'tile' && (
-          <div className="step"><span className="stl">Points</span>
-            <button type="button" className="px btn small plain sq" aria-label="Fewer points" onClick={() => onChange((x) => ({ ...x, p: Math.max(50, x.p - 50) }))}><span><Icon name="minus" /></span></button>
+          <div className="step"><span className="stl">{tr('Points')}</span>
+            <button type="button" className="px btn small plain sq" aria-label={tr('Fewer points')} onClick={() => onChange((x) => ({ ...x, p: Math.max(50, x.p - 50) }))}><span><Icon name="minus" /></span></button>
             <output className="pf wide">{t.p}</output>
-            <button type="button" className="px btn small plain sq" aria-label="More points" onClick={() => onChange((x) => ({ ...x, p: Math.min(LIMITS.points, x.p + 50) }))}><span><Icon name="plus" /></span></button>
+            <button type="button" className="px btn small plain sq" aria-label={tr('More points')} onClick={() => onChange((x) => ({ ...x, p: Math.min(LIMITS.points, x.p + 50) }))}><span><Icon name="plus" /></span></button>
           </div>
         )}
       </div>
-      <div className="stabs st3" role="group" aria-label="Parts of the question">
+      <div className="stabs st3" role="group" aria-label={tr('Parts of the question')}>
         {tabs.map(([key, label, icon, mark]) => (
           <button key={key} type="button" className={'px btn small stab ' + (key === tab ? 'yellow' : 'plain')} aria-label={label} aria-pressed={key === tab} onClick={() => setTab(key)}><Icon name={icon} /><span>{label}</span>{mark && <span className="tmk">{mark}</span>}</button>
         ))}
@@ -174,72 +175,72 @@ export function TileEditor({ tile: t, where, title, position, teams, onChange, o
       <div className="dbody edb" key={tab}>
         {tab === 'question' && (
           <>
-            {where === 'example' && <div className="px warn exn"><span>Use this to explain how the column works. In the game only you get a button for it. You can show it any time, or just ignore it.</span></div>}
-            {final && <Field id="cell-topic" label="Topic" note="Players see this before they bet"><input id="cell-topic" type="text" maxLength={LIMITS.topic} placeholder="Like Sharks or The 90s" value={(t as FinalTile).topic} onChange={(e) => set({ topic: e.target.value })} /></Field>}
-            <Field id="cell-q" label="Question"><textarea id="cell-q" rows={3} maxLength={LIMITS.question} placeholder="What do you want to ask?" value={t.q} onChange={(e) => set({ q: e.target.value })} /></Field>
+            {where === 'example' && <div className="px warn exn"><span>{tr('Use this to explain how the column works. In the game only you get a button for it. You can show it any time, or just ignore it.')}</span></div>}
+            {final && <Field id="cell-topic" label={tr('Topic')} note={tr('Players see this before they bet')}><input id="cell-topic" type="text" maxLength={LIMITS.topic} placeholder={tr('Like Sharks or The 90s')} value={(t as FinalTile).topic} onChange={(e) => set({ topic: e.target.value })} /></Field>}
+            <Field id="cell-q" label={tr('Question')}><textarea id="cell-q" rows={3} maxLength={LIMITS.question} placeholder={tr('What do you want to ask?')} value={t.q} onChange={(e) => set({ q: e.target.value })} /></Field>
             <div className="field">
-              <div className="lab"><span>Picture, sound or video</span><span>Optional</span></div>
-              <MediaPicker label="Add media" alt="Picture for this question" media={t.m} onChange={(m) => onChange(({ m: _, ...x }) => (m ? { ...x, m } : x))} />
+              <div className="lab"><span>{tr('Picture, sound or video')}</span><span>{tr('Optional')}</span></div>
+              <MediaPicker label={tr('Add media')} alt={tr('Picture for this question')} media={t.m} onChange={(m) => onChange(({ m: _, ...x }) => (m ? { ...x, m } : x))} />
             </div>
           </>
         )}
         {tab === 'answer' && (
           <>
             <KindPicker kind={kind} final={final} locked={!!live?.open} onPick={(k) => { setHexText(null); onChange((x) => withKind(x, k)); }} />
-            {needsTeams(t) && !teams && <p className="pnote">This only works in teams. In a solo game this board is not eligible.</p>}
-            {kind === 'pair' && <Field id="cell-w" label="Task for the writer" note="Only the writers and the game host see this"><input id="cell-w" type="text" maxLength={LIMITS.task} placeholder="Like: Describe a pineapple in three words" value={t.w ?? ''} onChange={(e) => set({ w: e.target.value })} /></Field>}
-            {kind !== 'mc' && kind !== 'color' && kind !== 'match' && <Field id="cell-a" label="Answer" note="Only the game host sees this"><input id="cell-a" type="text" maxLength={LIMITS.answer} placeholder="The right answer" value={t.a} onChange={(e) => set({ a: e.target.value })} /></Field>}
+            {needsTeams(t) && !teams && <p className="pnote">{tr('This only works in teams. In a solo game this board is not eligible.')}</p>}
+            {kind === 'pair' && <Field id="cell-w" label={tr('Task for the writer')} note={tr('Only the writers and the game host see this')}><input id="cell-w" type="text" maxLength={LIMITS.task} placeholder={tr('Like: Describe a pineapple in three words')} value={t.w ?? ''} onChange={(e) => set({ w: e.target.value })} /></Field>}
+            {kind !== 'mc' && kind !== 'color' && kind !== 'match' && <Field id="cell-a" label={tr('Answer')} note={tr('Only the game host sees this')}><input id="cell-a" type="text" maxLength={LIMITS.answer} placeholder={tr('The right answer')} value={t.a} onChange={(e) => set({ a: e.target.value })} /></Field>}
             {kind === 'mc' && (
               <div className="field">
-                <div className="lab"><span>Choices</span><span>Check the right one</span></div>
+                <div className="lab"><span>{tr('Choices')}</span><span>{tr('Check the right one')}</span></div>
                 <div className="olist">
                   {opts.map((v, i) => {
                     const k = LETTERS[i], ok = t.ok === i;
                     return (
                       <div className="orow" key={i}>
-                        <button type="button" className={'px btn small sq ' + (ok ? 'mint' : 'plain')} aria-label={`Choice ${k} is right`} aria-pressed={ok} onClick={() => set({ ok: i })}><span className={ok ? undefined : 'pf'}>{ok ? <Icon name="check" /> : k}</span></button>
-                        <span className="px inp"><input type="text" maxLength={LIMITS.option} aria-label={`Choice ${k}`} placeholder={`Choice ${k}`} value={v} onChange={(e) => set({ opts: swap(opts, i, e.target.value) })} /></span>
-                        {opts.length > 2 && <button type="button" className="px btn small plain sq" aria-label={`Remove choice ${k}`} onClick={() => dropOption(i)}><span><Icon name="close" /></span></button>}
+                        <button type="button" className={'px btn small sq ' + (ok ? 'mint' : 'plain')} aria-label={tr('Choice {k} is right', { k })} aria-pressed={ok} onClick={() => set({ ok: i })}><span className={ok ? undefined : 'pf'}>{ok ? <Icon name="check" /> : k}</span></button>
+                        <span className="px inp"><input type="text" maxLength={LIMITS.option} aria-label={tr('Choice {k}', { k })} placeholder={tr('Choice {k}', { k })} value={v} onChange={(e) => set({ opts: swap(opts, i, e.target.value) })} /></span>
+                        {opts.length > 2 && <button type="button" className="px btn small plain sq" aria-label={tr('Remove choice {k}', { k })} onClick={() => dropOption(i)}><span><Icon name="close" /></span></button>}
                       </div>
                     );
                   })}
                 </div>
-                {opts.length < LIMITS.options && <button type="button" className="px btn small plain addb" onClick={() => set({ opts: [...opts, ''] })}><span><Icon name="plus" /></span><span>Add a choice</span></button>}
+                {opts.length < LIMITS.options && <button type="button" className="px btn small plain addb" onClick={() => set({ opts: [...opts, ''] })}><span><Icon name="plus" /></span><span>{tr('Add a choice')}</span></button>}
               </div>
             )}
             {kind === 'color' && (
               <div className="field">
-                <div className="lab"><label htmlFor="cell-hex">The right color</label><span>Closest wins</span></div>
+                <div className="lab"><label htmlFor="cell-hex">{tr('The right color')}</label><span>{tr('Closest wins')}</span></div>
                 <ColorPicker value={t.hsl ?? hslOf(t.hex!)} onChange={(hsl) => { setHexText(null); set({ hsl, hex: hexOf(hsl) }); }} />
-                <div className="hexr"><span className="px inp"><input id="cell-hex" type="text" maxLength={7} autoComplete="off" spellCheck={false} value={hexText ?? t.hex} onChange={(e) => typeHex(e.target.value)} onBlur={() => setHexText(null)} /></span><span>Or type a color code</span></div>
+                <div className="hexr"><span className="px inp"><input id="cell-hex" type="text" maxLength={7} autoComplete="off" spellCheck={false} value={hexText ?? t.hex} onChange={(e) => typeHex(e.target.value)} onBlur={() => setHexText(null)} /></span><span>{tr('Or type a color code')}</span></div>
               </div>
             )}
-            {problem && <p className="pnote" role="status">{problem}</p>}
+            {problem && <p className="pnote" role="status">{tr(problem)}</p>}
             <div className="field">
-              <div className="lab"><span>Show with the answer</span><span>Secret until you show the answer</span></div>
-              <MediaPicker label="Add media to the answer" alt="Picture for the answer" media={t.am} onChange={(am) => onChange(({ am: _, ...x }) => (am ? { ...x, am } : x))} />
+              <div className="lab"><span>{tr('Show with the answer')}</span><span>{tr('Secret until you show the answer')}</span></div>
+              <MediaPicker label={tr('Add media to the answer')} alt={tr('Picture for the answer')} media={t.am} onChange={(am) => onChange(({ am: _, ...x }) => (am ? { ...x, am } : x))} />
             </div>
           </>
         )}
         {tab === 'extras' && (
           <>
             <div className="field">
-              <div className="lab"><span>Hints</span><span>You show them one by one</span></div>
+              <div className="lab"><span>{tr('Hints')}</span><span>{tr('You show them one by one')}</span></div>
               <div className="olist">
                 {hints.map((v, i) => (
                   <div className="orow" key={i}>
                     <span className="hn pf">{i + 1}</span>
-                    <span className="px inp"><input type="text" maxLength={LIMITS.hint} aria-label={`Hint ${i + 1}`} placeholder={i ? 'A bit easier...' : 'Start with a tricky one'} value={v} onChange={(e) => set({ hints: swap(hints, i, e.target.value) })} /></span>
-                    <button type="button" className="px btn small plain sq" aria-label={`Remove hint ${i + 1}`} onClick={() => set({ hints: hints.filter((_, j) => j !== i) })}><span><Icon name="close" /></span></button>
+                    <span className="px inp"><input type="text" maxLength={LIMITS.hint} aria-label={tr('Hint {n}', { n: i + 1 })} placeholder={i ? tr('A bit easier...') : tr('Start with a tricky one')} value={v} onChange={(e) => set({ hints: swap(hints, i, e.target.value) })} /></span>
+                    <button type="button" className="px btn small plain sq" aria-label={tr('Remove hint {n}', { n: i + 1 })} onClick={() => set({ hints: hints.filter((_, j) => j !== i) })}><span><Icon name="close" /></span></button>
                   </div>
                 ))}
               </div>
-              {hints.length < LIMITS.hints && <button type="button" className="px btn small plain addb" onClick={() => set({ hints: [...hints, ''] })}><span><Icon name="bulb" /></span><span>{hints.length ? 'Add another hint' : 'Add a hint'}</span></button>}
+              {hints.length < LIMITS.hints && <button type="button" className="px btn small plain addb" onClick={() => set({ hints: [...hints, ''] })}><span><Icon name="bulb" /></span><span>{hints.length ? tr('Add another hint') : tr('Add a hint')}</span></button>}
             </div>
             <div className="field">
-              <div className="lab"><span>Time limit</span><span>{t.time === undefined ? 'Uses the game settings' : t.time ? 'Only for this question' : 'No clock for this question'}</span></div>
-              <div className="seg tseg" role="group" aria-label="Time limit">
-                {TIMES.map(([v, label]) => <button key={label} type="button" className={'px btn small ' + (t.time === v ? 'yellow' : 'plain')} aria-pressed={t.time === v} onClick={() => onChange(({ time: _, ...x }) => (v === undefined ? x : { ...x, time: v }))}><span>{label}</span></button>)}
+              <div className="lab"><span>{tr('Time limit')}</span><span>{t.time === undefined ? tr('Uses the game settings') : t.time ? tr('Only for this question') : tr('No clock for this question')}</span></div>
+              <div className="seg tseg" role="group" aria-label={tr('Time limit')}>
+                {TIMES.map(([v, label]) => <button key={label} type="button" className={'px btn small ' + (t.time === v ? 'yellow' : 'plain')} aria-pressed={t.time === v} onClick={() => onChange(({ time: _, ...x }) => (v === undefined ? x : { ...x, time: v }))}><span>{tr(label)}</span></button>)}
               </div>
             </div>
           </>
@@ -248,16 +249,16 @@ export function TileEditor({ tile: t, where, title, position, teams, onChange, o
       {live?.error && <p className="err" role="alert"><Icon name="alert" /><span>{live.error}</span></p>}
       {live ? (
         <div className="df">
-          <button type="button" className="px btn plain" onClick={onClose}><span>Cancel</span></button>
-          <button type="button" className="px btn" disabled={live.busy || !live.dirty || !t.q.trim()} onClick={live.onSave}><span><Icon name="save" /></span><span>{live.busy ? 'One moment...' : 'Save'}</span></button>
+          <button type="button" className="px btn plain" onClick={onClose}><span>{tr('Cancel')}</span></button>
+          <button type="button" className="px btn" disabled={live.busy || !live.dirty || !t.q.trim()} onClick={live.onSave}><span><Icon name="save" /></span><span>{live.busy ? tr('One moment...') : tr('Save')}</span></button>
         </div>
       ) : (
         <div className="df">
-          {onRemove && <button type="button" className="px btn plain" onClick={onRemove}><span>Remove</span></button>}
-          {(tab === 'question' || onNext) && <button type="button" className="px btn plain" onClick={onClose}><span>Done</span></button>}
-          {tab === 'question' ? <button type="button" className="px btn" onClick={() => setTab('answer')}><span>Next: Answer</span></button>
-            : onNext ? <button type="button" className="px btn" onClick={onNext}><span>Next tile</span></button>
-            : <button type="button" className="px btn" onClick={onClose}><span>Done</span></button>}
+          {onRemove && <button type="button" className="px btn plain" onClick={onRemove}><span>{tr('Remove')}</span></button>}
+          {(tab === 'question' || onNext) && <button type="button" className="px btn plain" onClick={onClose}><span>{tr('Done')}</span></button>}
+          {tab === 'question' ? <button type="button" className="px btn" onClick={() => setTab('answer')}><span>{tr('Next: Answer')}</span></button>
+            : onNext ? <button type="button" className="px btn" onClick={onNext}><span>{tr('Next tile')}</span></button>
+            : <button type="button" className="px btn" onClick={onClose}><span>{tr('Done')}</span></button>}
         </div>
       )}
     </Dialog>

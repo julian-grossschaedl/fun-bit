@@ -1,5 +1,6 @@
 'use client';
 // Saved quizzes in this browser (IndexedDB), pictures and sounds included.
+import type { Lang } from '@/core/i18n/lang';
 import { cleanQuiz, isEmbedded, type Quiz } from './quiz';
 
 export type Work = { quiz: Quiz; dirty: boolean };
@@ -27,14 +28,24 @@ async function run<T>(store: 'quizzes' | 'meta', mode: IDBTransactionMode, fn: (
   });
 }
 
-export const readSamples = async (): Promise<Quiz[]> => (await import('./samples.json')).default.flatMap((q) => cleanQuiz(q, isEmbedded) ?? []);
+export const readSamples = async (lang: Lang): Promise<Quiz[]> =>
+  (lang === 'de' ? await import('./samples.de.json') : await import('./samples.json')).default.flatMap((q) => cleanQuiz(q, isEmbedded) ?? []);
 
-/** All saved quizzes, oldest first. The very first time these are the three examples. */
-export async function readLibrary(): Promise<Quiz[]> {
-  if (!(await run('meta', 'readonly', (s) => s.get('seeded')))) {
-    const samples = await readSamples();
+/** The same example quiz in the other language: "a" and "a-de". null for own quizzes, and for examples that were changed. */
+export async function exampleIn(lang: Lang, quiz: Quiz): Promise<Quiz | null> {
+  const from: Lang = lang === 'de' ? 'en' : 'de', same = (await readSamples(from)).find((q) => q.id === quiz.id);
+  if (!same || JSON.stringify(same) !== JSON.stringify(quiz)) return null;
+  const id = lang === 'de' ? quiz.id + '-de' : quiz.id.replace(/-de$/, '');
+  return (await readSamples(lang)).find((q) => q.id === id) ?? null;
+}
+
+/** All saved quizzes, oldest first. The first time in a language, its three examples are added. */
+export async function readLibrary(lang: Lang): Promise<Quiz[]> {
+  const seeded = lang === 'de' ? 'seeded-de' : 'seeded';
+  if (!(await run('meta', 'readonly', (s) => s.get(seeded)))) {
+    const samples = await readSamples(lang);
     for (const [i, quiz] of samples.entries()) await run('quizzes', 'readwrite', (s) => s.put({ id: quiz.id, at: i, quiz } satisfies Row));
-    await run('meta', 'readwrite', (s) => s.put(true, 'seeded'));
+    await run('meta', 'readwrite', (s) => s.put(true, seeded));
   }
   const rows: Row[] = await run('quizzes', 'readonly', (s) => s.getAll());
   return rows.sort((a, b) => a.at - b.at).map((r) => r.quiz);

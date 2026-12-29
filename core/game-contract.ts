@@ -21,6 +21,8 @@ export type GameInfo = {
   id: string; title: string; desc: string; min: number; max: number; art: string;
   settings: SettingDef[];
   teamNames: string[];
+  /** Only in teams, and everyone is on one, also the host. Each team needs at least two players. */
+  allTeams?: true;
   /** Another reason why this game cannot start yet, in words for the lobby. Empty = none. */
   problem?: (players: number, get: (key: string) => SettingValue, content: ContentInfo) => string;
 };

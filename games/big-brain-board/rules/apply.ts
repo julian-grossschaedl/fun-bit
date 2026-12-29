@@ -98,7 +98,7 @@ function newQuestion(room: Room, quiz: Quiz, p: Play, at: Question['at'], c: num
     n: ++p.n, at, c, r, asked: false, shown: false, tips: 0, buzz: [], from: 0, marks: {}, answers: {}, left: null, until: null, over: false,
     endedAt: null, noTime: false, stole: null, writers: {}, clues: {}, given: {}, shared: {}, by: {}, duo: {}, words: {},
   };
-  const t = tileOf(quiz, p, q), sides = sidesOf(room);
+  const t = tileOf(room, quiz, p, q), sides = sidesOf(room);
   castRoles(q, kindOf(t), sides, rng);
   if (kindOf(t) === 'first') {
     // Everyone sees it at once, and whoever picked the tile answers first. Without a turn it is a normal buzzer question.
@@ -124,7 +124,7 @@ function castRoles(q: Question, kind: string, sides: Side[], rng: () => number) 
 const add = (p: Play, side: string, d: number) => { p.scores[side] = (p.scores[side] ?? 0) + d; };
 
 /** Points for a mark. With "Scores below 0" off, nobody drops under 0. */
-function pointsFor(room: Room, p: Play, side: string, k: 'r' | 'w', t: ReturnType<typeof tileOf>): number {
+function pointsFor(room: Room, p: Play, side: string, k: 'r' | 'w', t: Tile): number {
   if (k === 'r') return worth(p, side, t);
   const c = cost(room, p, side, t);
   return -(get(room, 'below') ? c : Math.min(c, Math.max(0, p.scores[side] ?? 0))) || 0;
@@ -141,21 +141,28 @@ function setMark(room: Room, p: Play, t: Tile, key: string, id: string, k: 'r' |
 }
 function dropMark(p: Play, key: string) { const m = p.q!.marks[key]; if (m) { add(p, m.side, -m.d); delete p.q!.marks[key]; } }
 
-/** Marks everyone whose answer the server can check itself. In the final, no answer is wrong too. */
+/**
+ * Marks everyone whose answer the server can check itself. In the final, no answer is wrong too.
+ * A typed answer is marked when it is the same as the right one. All others wait for the game host.
+ * "Everyone types" in teams: only when every answer of the team is. If they disagree, the game host decides.
+ */
 function autoMark(room: Room, p: Play, t: Tile, sides: Side[]) {
   const q = p.q!, kind = kindOf(t), auto = kind === 'mc' || kind === 'match' || kind === 'color';
   if (isLive(kind)) return;
+  const same = wordOf(t.a);
   const right = (id: string): boolean => {
     const x = q.answers[id];
     if (!x) return false;
+    if (!auto) return !!same && wordOf(x) === same;
     if (kind === 'mc') return x === 'ABCDEF'[t.ok ?? -1];
     if (kind === 'match') { const [u, v] = q.duo[id]!.map((w) => wordOf(q.words[w] ?? '')); return !!u && u === v; }
     return gap(x, t.hex!) - Math.min(...sides.filter((s) => q.answers[s.id]).map((s) => gap(q.answers[s.id]!, t.hex!))) < 0.0005;
   };
   for (const { id, members } of sides) {
     if (q.marks[id]) continue;
-    const has = kind === 'all' ? members.some((m) => q.answers[m]) : !!q.answers[id];
-    if (q.at === 'fin') { if (auto || !has) setMark(room, p, t, id, id, right(id) ? 'r' : 'w', kind === 'color' && right(id)); }
+    const wrote = (kind === 'all' ? members : [id]).filter((x) => q.answers[x]), has = wrote.length > 0;
+    if (!auto && has) { if (wrote.every(right)) setMark(room, p, t, id, id, 'r'); }
+    else if (q.at === 'fin') { setMark(room, p, t, id, id, right(id) ? 'r' : 'w', kind === 'color' && right(id)); }
     else if (auto && has && (kind !== 'color' || right(id))) setMark(room, p, t, id, id, right(id) ? 'r' : 'w', kind === 'color');
   }
 }
@@ -285,7 +292,7 @@ export function applyGame(room: Room, quiz: Quiz, raw: unknown, playerId: string
   // Everything below belongs to one open question.
   const q = p.q;
   if (!q || q.n !== a.n) return same;
-  const t = tileOf(quiz, p, q), kind = kindOf(t), live = isLive(kind);
+  const t = tileOf(room, quiz, p, q), kind = kindOf(t), live = isLive(kind);
   const wasOver = q.over;
   expire(p, kind === 'team', now);
   const restart = () => restartClock(room, q, t);
@@ -349,7 +356,8 @@ export function applyGame(room: Room, quiz: Quiz, raw: unknown, playerId: string
         if (kind === 'pair' && q.writers[s.id] === playerId && s.members.length > 1) throw new RuleError('No helping! Your team answers now.');
         if (q.answers[key]) { if (q.answers[key] === text) return same; throw new RuleError('Your answer is already in.'); }
       }
-      if (q.marks[key] || q.marks[s.id]) throw new RuleError('Your answer was already marked.');
+      // "Everyone types": the game host may mark a team early, but the rest of it can still answer.
+      if (kind !== 'all' && q.marks[s.id]) throw new RuleError('Your answer was already marked.');
       q.answers[key] = text;
       return done();
     }
@@ -401,9 +409,9 @@ export function applyGame(room: Room, quiz: Quiz, raw: unknown, playerId: string
     case 'mark': {
       hostOnly();
       const z = q.buzz.find((b) => 'b' + b.n === a.key), was = q.marks[a.key];
-      // Every typed answer gets its own mark, and the points go to the player's side. In the final a side has one bet, so one mark.
-      const each = kind === 'all' && q.at !== 'fin', team = sides.find((s) => (each ? s.members.includes(a.key) : s.id === a.key)), id = z?.id ?? team?.id ?? '';
-      const has = kind === 'all' ? !!team?.members.some((m) => (!each || m === a.key) && q.answers[m]) : !!q.answers[id];
+      const team = sides.find((s) => s.id === a.key), id = z?.id ?? team?.id ?? '';
+      // "Everyone types": a team is right or wrong as a whole, however many answers it sent.
+      const has = kind === 'all' ? !!team?.members.some((m) => q.answers[m]) : !!q.answers[id];
       const may = live ? !!z : !!team && (q.at === 'fin' && q.shown ? true : kind === 'mc' || kind === 'color' || kind === 'match' ? q.shown && has : has);
       if (!may || (was?.k ?? null) === a.k) return same;
       // A new mark undoes the old one, and a steal that hung on it.
@@ -482,7 +490,7 @@ export function editQuestion(room: Room, quiz: Quiz, w: Where, raw: unknown, pla
 
   const kind = kindOf(t), sides = sidesOf(room);
   if (kindOf(old) !== kind) throw new RuleError('The type cannot change while the question is open.');
-  expire(p, kind === 'team', now);
+  expire(p, kindOf(tileOf(room, next, p, q)) === 'team', now);
   // A hint that was not shown yet must not slip into the place of a removed one.
   const was = hintsOf(old), hints = hintsOf(t), same = was.slice(0, q.tips).every((h, i) => h === hints[i]);
   if (hints.length < was.length && !same) q.tips = Math.max(0, q.tips - (was.length - hints.length));
@@ -524,7 +532,7 @@ export function afterMembers(before: Room, after: Room, quiz: Quiz, now: number,
   if (q) {
     q.buzz = q.buzz.filter((b) => here(b.id));
     q.from = Math.min(q.from, q.buzz.length);
-    castRoles(q, kindOf(tileOf(quiz, p, q)), sides, rng);
+    castRoles(q, kindOf(tileOf(after, quiz, p, q)), sides, rng);
     // In the final everyone wins or loses. Someone who came late had no bet.
     if (q.at === 'fin' && q.shown) for (const s of sides) q.marks[s.id] ??= { k: 'w', d: 0, side: s.id };
   }

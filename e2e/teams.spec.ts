@@ -27,28 +27,27 @@ test('buzzer and "Everyone types" in teams', async ({ browser }) => {
   await page.waitForTimeout(550);
   await button(page, 'Back to board').click();
 
-  // Everyone types: each player has their own answer, and each one counts for the team.
+  // Everyone types: each player has their own answer, and the team is marked once.
   await open('Animals, 400 points');
-  await expect(pip.page.getByText('Everyone on your team answers. Every answer counts!')).toBeVisible();
+  await expect(pip.page.getByText('Everyone on your team answers. Together you are right or wrong.')).toBeVisible();
   for (const [p, text] of [[bean, 'cube'], [pip, 'a ball'], [zuzu, 'square']] as const) {
     await p.page.getByLabel('Your answer').fill(text);
     if (p === zuzu) { await shot(page, 'teams-types-host'); await shot(p.page, 'teams-types-player'); }
     await button(p.page, 'Send').click();
     await expect(p.page.getByText('Sent! Only Mochi can see what you wrote.')).toBeVisible();
   }
-  await expect(page.locator('.jd')).toHaveCount(3);
-  await expect(page.locator('.jd').nth(1)).toContainText('Pip, Pink Pickles');
-  await expect(page.locator('.jd').nth(1)).toContainText('a ball');
+  await expect(page.locator('.jd')).toHaveCount(2);
+  await expect(button(page, 'Pink Pickles got it right')).toContainText('+400');
+  for (const text of ['Bean: cube', 'Pip: a ball']) await expect(page.locator('.jd', { hasText: 'Pink Pickles' })).toContainText(text);
   await expect(pip.page.getByText('cube')).toHaveCount(0);
   await shot(page, 'teams-types-host-all');
-  await button(page, 'Bean got it right').click();
-  await button(page, 'Pip got it wrong').click();
-  await button(page, 'Zuzu got it right').click();
-  await expect(page.locator('.scores .sco', { hasText: 'Pink Pickles' }).locator('.num')).toHaveText('50');
+  await button(page, 'Pink Pickles got it right').click();
+  await button(page, 'Mint Goblins got it right').click();
+  await expect(page.locator('.scores .sco', { hasText: 'Pink Pickles' }).locator('.num')).toHaveText('250');
   await expect(page.locator('.scores .sco', { hasText: 'Mint Goblins' }).locator('.num')).toHaveText('700');
   await page.waitForTimeout(550);
   await button(page, /Show answer/).click();
-  await expect(bean.page.locator('.jd')).toHaveCount(3);
+  await expect(bean.page.locator('.jd')).toHaveCount(2);
   await shot(bean.page, 'teams-types-phone');
   for (const p of [mochi, bean, pip, zuzu]) expect(p.errors).toEqual([]);
 });

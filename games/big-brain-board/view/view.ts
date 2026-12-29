@@ -24,7 +24,7 @@ export type QuestionView = {
   answers: Record<string, string>;
   /** Final question: the bets I may know. */
   bets: Record<string, number>;
-  /** Right and wrong points per side (and per player for "Everyone types"), for the game host's buttons. */
+  /** Right and wrong points per side, for the game host's buttons. */
   worth: Record<string, [plus: number, minus: number]>;
   stole: { by: string; from: string; d: number } | null;
   writers: Record<string, string>; hasClue: string[]; clues: Record<string, string>; given: string[];
@@ -83,7 +83,7 @@ export function viewGame(room: Room, quiz: Quiz, viewer: { id: string } | 'tv'):
 }
 
 function viewQuestion(room: Room, quiz: Quiz, p: Play, me: string, host: boolean, my: string): QuestionView {
-  const q = p.q!, t = tileOf(quiz, p, q), kind = kindOf(t), sides = sidesOf(room), all = host || q.shown, seen = host || q.asked;
+  const q = p.q!, t = tileOf(room, quiz, p, q), kind = kindOf(t), sides = sidesOf(room), all = host || q.shown, seen = host || q.asked;
   const iWrite = !!my && kind === 'pair' && q.writers[my] === me, hints = hintsOf(t);
   const mine = (id: string) => id === my;
   return {
@@ -104,7 +104,7 @@ function viewQuestion(room: Room, quiz: Quiz, p: Play, me: string, host: boolean
     // In word match my teammate's word is secret for me too.
     answers: all ? { ...q.answers } : kind === 'match' ? {} : only(q.answers, kind === 'all' ? (id) => id === me : mine),
     bets: q.at !== 'fin' ? {} : all ? { ...p.bets } : only(p.bets, mine),
-    worth: host ? Object.fromEntries(sides.flatMap((s) => [s.id, ...(kind === 'all' ? s.members : [])].map((id) => [id, [worth(p, s.id, t), cost(room, p, s.id, t)]]))) : {},
+    worth: host ? Object.fromEntries(sides.map((s) => [s.id, [worth(p, s.id, t), cost(room, p, s.id, t)]])) : {},
     stole: q.stole,
     writers: { ...q.writers }, hasClue: Object.keys(q.clues), given: Object.keys(q.given),
     clues: all ? { ...q.clues } : only(q.clues, (id) => mine(id) && (iWrite || !!q.given[id])),

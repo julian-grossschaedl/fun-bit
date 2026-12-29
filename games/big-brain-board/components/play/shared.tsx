@@ -1,10 +1,11 @@
 'use client';
 // Small pieces used by the game screen and the TV.
+import { both, t as tr } from '@/core/i18n/lang';
 import type { Player, RoomAction } from '@/core/room/types';
 import type { RoomView } from '@/core/room/view';
 import { Avatar, Icon } from '@/core/ui/pixels';
 import { DoneMark } from '@/core/ui/game-bar';
-import { useSound } from '@/core/ui/sound';
+import { OwnSettingsButton } from '@/core/ui/dialogs';
 import { settingValue } from '@/core/game-contract';
 import { bigBrainBoard } from '../../info';
 import type { GameAction } from '../../rules/apply';
@@ -30,15 +31,14 @@ export type G = {
 
 export const setting = (view: RoomView, key: string) => settingValue(bigBrainBoard, view.settings, key);
 export const num = (n: number) => (n < 0 ? '\u2212' + -n : String(n));
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-export const both = (names: string[]) => names.join(' and ');
+export { both };
 
 export const playerOf = (g: G, id: string): Player | undefined => g.view.players.find((p) => p.id === id);
-export const nameOf = (g: G, id: string) => playerOf(g, id)?.name ?? 'Someone';
+export const nameOf = (g: G, id: string) => playerOf(g, id)?.name ?? tr('Someone');
 export const sideOf = (g: G, id: string) => g.play.sides.find((s) => s.id === id);
 export const sideName = (g: G, id: string) => sideOf(g, id)?.name ?? '';
 export const hostName = (g: G) => nameOf(g, g.view.gameHost);
-export const labelOf = (g: G, s: SideView) => (s.id === g.play.my ? s.name + (g.teams ? ' (yours)' : ' (you)') : s.name);
+export const labelOf = (g: G, s: SideView) => (s.id === g.play.my ? s.name + (g.teams ? (' ' + tr('(yours)')) : (' ' + tr('(you)'))) : s.name);
 export const teamClass = (s: SideView) => (s.team === null ? '' : ' tm' + s.team);
 export const numClass = (n: number) => 'pf num' + (n < 0 ? ' neg' : '');
 
@@ -52,17 +52,14 @@ export function Avatars({ g, side, still = false }: { g: G; side: SideView; stil
 
 export const Logo = () => <div className="logo mini"><span className="a">Fun</span><span className="b">Bit</span></div>;
 
-export function SoundButton({ g }: { g: G }) {
-  const s = useSound();
-  return <button type="button" className="px btn small plain sq mute" aria-label="Sound settings" onClick={g.openSound}><span><Icon name={s.mute || !s.vol ? 'soundOff' : 'soundOn'} /></span></button>;
-}
+export const SoundButton = ({ g }: { g: G }) => <OwnSettingsButton onClick={g.openSound} />;
 
 export const canReact = (g: G) => !g.tv && !g.play.isGameHost && !!setting(g.view, 'react');
 export const ReactIcon = ({ k }: { k: number }) => { const r = REACTIONS[k]!; return <svg aria-hidden="true" width="30" height="28" viewBox="0 0 12 11" shapeRendering="crispEdges"><path d={r.d} fill="#2A1248" transform="translate(.4 .4)" /><path d={r.d} fill={r.c} /></svg>; };
 export function Reactions({ g, sound = false }: { g: G; sound?: boolean }) {
   return (
-    <div className="reacts" role="group" aria-label="Send a reaction">
-      {REACTIONS.map((r, k) => <button key={r.label} type="button" className="px btn small plain sq rx" aria-label={r.label} onClick={() => g.react(k)}><ReactIcon k={k} /></button>)}
+    <div className="reacts" role="group" aria-label={tr('Send a reaction')}>
+      {REACTIONS.map((r, k) => <button key={r.label} type="button" className="px btn small plain sq rx" aria-label={tr(r.label)} onClick={() => g.react(k)}><ReactIcon k={k} /></button>)}
       {sound && <SoundButton g={g} />}
     </div>
   );
@@ -71,7 +68,7 @@ export function Reactions({ g, sound = false }: { g: G; sound?: boolean }) {
 export const spinning = (g: G) => g.now < g.play.spinUntil;
 /** Who has answered already, as signs above the avatars. */
 export function WhoIsDone({ g, sides, has }: { g: G; sides: SideView[]; has: string[] }) {
-  return <ul className="wst">{sides.map((s) => <li key={s.id}><DoneMark done={has.includes(s.id)} yes={`${s.name} answered`} no={`Waiting for ${s.name}`} /><Avatars g={g} side={s} still /><span className="n">{s.name}</span></li>)}</ul>;
+  return <ul className="wst">{sides.map((s) => <li key={s.id}><DoneMark done={has.includes(s.id)} yes={tr('{name} answered', { name: s.name })} no={tr('Waiting for {name}', { name: s.name })} /><Avatars g={g} side={s} still /><span className="n">{s.name}</span></li>)}</ul>;
 }
 
 /** The lit side: hops around while "Who starts?" runs. */
@@ -93,17 +90,18 @@ export function Scores({ g }: { g: G }) {
   );
 }
 
-const wanted = (g: G) => { const w = g.play.want, col = w && g.play.cols[w.c]; return w && col ? `${col.name} for ${col.tiles[w.r]?.p}` : ''; };
+const wanted = (g: G) => { const w = g.play.want, col = w && g.play.cols[w.c]; return w && col ? tr('{name} for {p}', { name: col.name, p: col.tiles[w.r]?.p }) : ''; };
 /** The line above the board. */
 export function statusText(g: G): string {
   const { play } = g, mine = !!play.my && play.my === play.turn, turn = sideName(g, play.turn);
-  if (play.phase !== 'board') return 'The final question!';
-  if (spinning(g)) return 'Who starts?';
-  if (!play.free) return 'This board is done!';
-  if (!play.turn) return play.isGameHost ? 'Press "Who starts?" to choose who goes first.' : `${hostName(g)} is about to choose who starts.`;
-  if (play.want) return play.isGameHost ? `${turn} picked ${wanted(g)}. Press that tile to open it.` : `${mine ? (g.teams ? 'Your team' : 'You') : turn} picked ${wanted(g)}.`;
-  if (mine) return g.teams ? 'Your team is up! Pick a tile.' : 'Your turn! Pick a tile.';
-  return `${turn}${g.teams ? ' are' : ' is'} choosing a tile.`;
+  const picked = (name: string) => (g.teams ? tr('{team} picked {tile}.', { team: name, tile: wanted(g) }) : tr('{name} picked {tile}.', { name, tile: wanted(g) }));
+  if (play.phase !== 'board') return tr('The final question!');
+  if (spinning(g)) return tr('Who starts?');
+  if (!play.free) return tr('This board is done!');
+  if (!play.turn) return play.isGameHost ? tr('Press "Who starts?" to choose who goes first.') : tr('{hostName} is about to choose who starts.', { hostName: hostName(g) });
+  if (play.want) return play.isGameHost ? picked(turn) : mine ? (g.teams ? tr('Your team picked {tile}.', { tile: wanted(g) }) : tr('You picked {tile}.', { tile: wanted(g) })) : picked(turn);
+  if (mine) return g.teams ? tr('Your team is up! Pick a tile.') : tr('Your turn! Pick a tile.');
+  return g.teams ? tr('{team} are choosing a tile.', { team: turn }) : tr('{name} is choosing a tile.', { name: turn });
 }
 export const mayPick = (g: G) => !!g.play.my && g.play.my === g.play.turn && !g.play.want && !spinning(g) && g.play.phase === 'board' && !g.play.q;
 
@@ -114,14 +112,14 @@ export function BoardGrid({ g, onBack }: { g: G; onBack?: (key: string) => void 
       {play.cols.map((col, c) => (
         <section className="qcol" key={c}>
           <div className="px cat pf"><span>{col.name}</span></div>
-          {col.ex ? <button type="button" className="px btn small plain exb" aria-label={'Example question for ' + col.name} onClick={() => g.step({ type: 'open', at: 'ex', c, r: 0, n: play.n })}><span>Example</span>{col.ex === 'seen' && <span><Icon name="check" s={1.5} /></span>}</button>
+          {col.ex ? <button type="button" className="px btn small plain exb" aria-label={tr('Example question for {name}', { name: col.name })} onClick={() => g.step({ type: 'open', at: 'ex', c, r: 0, n: play.n })}><span>{tr('Example')}</span>{col.ex === 'seen' && <span><Icon name="check" s={1.5} /></span>}</button>
             : anyExample && <span className="exg" />}
           <div className="tiles">
             {col.tiles.map((t, r) => {
               const back = host && t.state === 'used', open = t.state === 'open', want = play.want?.c === c && play.want.r === r;
               return (
                 <button key={r} type="button" className={`px tile t${c % 6}` + (back ? ' used back' : !open ? ' used' : want ? ' want' : '')} disabled={!(back || (open && (host || mayPick(g))))}
-                  aria-label={`${col.name}, ${t.p} points${back ? ', done, bring back' : open ? '' : ', done'}`}
+                  aria-label={tr(back ? '{name}, {p} points, done, bring back' : open ? '{name}, {p} points' : '{name}, {p} points, done', { name: col.name, p: t.p })}
                   onClick={() => (back ? onBack?.(`${play.board}-${c}-${r}`) : host ? g.step({ type: 'open', at: 'tile', c, r, n: play.n }) : void g.act({ type: 'pick', c, r, n: play.n }))}>
                   <span className="p pf">{open || back ? t.p : ''}</span>
                   {back && <span className="bk"><Icon name="undo" /></span>}
@@ -138,5 +136,5 @@ export function BoardGrid({ g, onBack }: { g: G; onBack?: (key: string) => void 
 
 export function BonusBanner({ bonus }: { bonus: string }) {
   const b = BONUS[bonus];
-  return b ? <div className={'px bon b' + bonus}><strong className="pf">{b[0]}</strong><span>{b[1]}</span></div> : null;
+  return b ? <div className={'px bon b' + bonus}><strong className="pf">{tr(b[0])}</strong><span>{tr(b[1])}</span></div> : null;
 }

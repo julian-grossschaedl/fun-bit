@@ -1,5 +1,6 @@
 'use client';
 // The board maker. Everything stays on this device until the host goes back to the lobby.
+import { lang, t as tr } from '@/core/i18n/lang';
 import { useState } from 'react';
 import type { Settings } from '@/core/game-contract';
 import { useDrag } from '@/core/ui/drag';
@@ -22,7 +23,7 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
   const [loading, setLoading] = useState(false), [file, setFile] = useState<SavedFile | null>(null);
   const bi = Math.min(tab, quiz.boards.length - 1), board = quiz.boards[bi]!, cats = board.cats.slice(0, board.cols);
   const done = tilesOf(board).filter(written).length, total = board.cols * board.rows;
-  const catName = (c: number) => board.cats[c]!.name || `Category ${c + 1}`;
+  const catName = (c: number) => board.cats[c]!.name || (tr('Category {n}', { n: c + 1 }));
 
   const editBoard = (fn: (b: Board) => Board) => { setSure(false); quizzes.edit((q) => ({ ...q, boards: q.boards.map((b, i) => (i === bi ? fit(fn(b)) : b)) })); };
   const editCat = (c: number, fn: (x: Board['cats'][number]) => Board['cats'][number]) => editBoard((b) => ({ ...b, cats: b.cats.map((x, i) => (i === c ? fn(x) : x)) }));
@@ -34,10 +35,10 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
     editCat(at.c, (x) => ({ ...x, cells: x.cells.map((t, i) => (i === at.r ? fn(t) : t)) }));
   };
   const size = (label: string, key: 'cols' | 'rows') => (
-    <div className="step"><span className="stl">{label}</span>
-      <button type="button" className="px btn small plain sq" aria-label={`Fewer ${label.toLowerCase()}`} disabled={board[key] <= 1} onClick={() => editBoard((b) => ({ ...b, [key]: b[key] - 1 }))}><span><Icon name="minus" /></span></button>
+    <div className="step"><span className="stl">{tr(label)}</span>
+      <button type="button" className="px btn small plain sq" aria-label={tr('Fewer ' + label.toLowerCase())} disabled={board[key] <= 1} onClick={() => editBoard((b) => ({ ...b, [key]: b[key] - 1 }))}><span><Icon name="minus" /></span></button>
       <output className="pf">{board[key]}</output>
-      <button type="button" className="px btn small plain sq" aria-label={`More ${label.toLowerCase()}`} disabled={board[key] >= LIMITS.size} onClick={() => editBoard((b) => ({ ...b, [key]: b[key] + 1 }))}><span><Icon name="plus" /></span></button>
+      <button type="button" className="px btn small plain sq" aria-label={tr('More ' + label.toLowerCase())} disabled={board[key] >= LIMITS.size} onClick={() => editBoard((b) => ({ ...b, [key]: b[key] + 1 }))}><span><Icon name="plus" /></span></button>
     </div>
   );
   const dropBoard = () => {
@@ -58,49 +59,49 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
     setCell(to);
   };
   const toFile = async () => {
-    const name = quiz.name.trim() || 'Untitled quiz';
-    try { setFile(await makeFile([{ ...quiz, name }], name)); } catch { quizzes.say('The file could not be made. Try again.'); }
+    const name = quiz.name.trim() || tr('Untitled quiz');
+    try { setFile(await makeFile([{ ...quiz, name }], name)); } catch { quizzes.say(tr('The file could not be made. Try again.')); }
   };
 
   return (
     <>
       <main className="maker">
         <header className="mh">
-          <button type="button" className="px btn small plain" disabled={quizzes.busy} onClick={onLobby}><span><Icon name="back" /></span><span>Lobby</span></button>
-          <label className="px inp qname"><span className="sr">Quiz name</span><input type="text" maxLength={LIMITS.quizName} placeholder="Name your quiz" value={quiz.name} onChange={(e) => { const name = e.target.value; quizzes.edit((q) => ({ ...q, name })); }} /></label>
-          <span className={'state' + (dirty ? ' todo' : '')} role="status">{!dirty && <Icon name="check" />}<span>{dirty ? 'Not saved' : 'Saved'}</span></span>
+          <button type="button" className="px btn small plain" disabled={quizzes.busy} onClick={onLobby}><span><Icon name="back" /></span><span>{tr('Lobby')}</span></button>
+          <label className="px inp qname"><span className="sr">{tr('Quiz name')}</span><input type="text" maxLength={LIMITS.quizName} placeholder={tr('Name your quiz')} value={quiz.name} onChange={(e) => { const name = e.target.value; quizzes.edit((q) => ({ ...q, name })); }} /></label>
+          <span className={'state' + (dirty ? ' todo' : '')} role="status">{!dirty && <Icon name="check" />}<span>{dirty ? tr('Not saved') : tr('Saved')}</span></span>
           <div className="ma">
-            <button type="button" className="px btn small sky" onClick={() => setLoading(true)}><span><Icon name="folder" /></span><span>Load</span></button>
-            <button type="button" className="px btn small mint" onClick={quizzes.save}><span><Icon name="save" /></span><span>Save</span></button>
-            <button type="button" className="px btn small plain" onClick={toFile}><span><Icon name="export" /></span><span>To file</span></button>
+            <button type="button" className="px btn small sky" onClick={() => setLoading(true)}><span><Icon name="folder" /></span><span>{tr('Load')}</span></button>
+            <button type="button" className="px btn small mint" onClick={quizzes.save}><span><Icon name="save" /></span><span>{tr('Save')}</span></button>
+            <button type="button" className="px btn small plain" onClick={toFile}><span><Icon name="export" /></span><span>{tr('To file')}</span></button>
           </div>
         </header>
         <section className="px panel mp">
           <div className="mt">
-            <div className="tabs" role="group" aria-label="Boards">
-              {quiz.boards.map((_, i) => <button key={i} type="button" className={'px btn small ' + (i === bi ? 'yellow' : 'plain')} aria-pressed={i === bi} onClick={() => { setTab(i); setSure(false); }}><span>Board {i + 1}</span></button>)}
-              {quiz.boards.length < LIMITS.boards && <button type="button" className="px btn small plain" onClick={() => { quizzes.edit((q) => ({ ...q, boards: [...q.boards, newBoard()] })); setTab(quiz.boards.length); }}><span><Icon name="plus" /></span><span>Add board</span></button>}
-              <button type="button" className={'px btn small ' + (written(quiz.last) ? 'mint' : 'plain')} onClick={() => setCell({ at: 'final' })}><span><Icon name="trophy" /></span><span>{written(quiz.last) ? 'Final question' : 'Add final question'}</span></button>
+            <div className="tabs" role="group" aria-label={tr('Boards')}>
+              {quiz.boards.map((_, i) => <button key={i} type="button" className={'px btn small ' + (i === bi ? 'yellow' : 'plain')} aria-pressed={i === bi} onClick={() => { setTab(i); setSure(false); }}><span>{tr('Board {n}', { n: i + 1 })}</span></button>)}
+              {quiz.boards.length < LIMITS.boards && <button type="button" className="px btn small plain" onClick={() => { quizzes.edit((q) => ({ ...q, boards: [...q.boards, newBoard()] })); setTab(quiz.boards.length); }}><span><Icon name="plus" /></span><span>{tr('Add board')}</span></button>}
+              <button type="button" className={'px btn small ' + (written(quiz.last) ? 'mint' : 'plain')} onClick={() => setCell({ at: 'final' })}><span><Icon name="trophy" /></span><span>{written(quiz.last) ? tr('Final question') : tr('Add final question')}</span></button>
             </div>
             <div className="dims">
               {size('Columns', 'cols')}{size('Rows', 'rows')}
-              {quiz.boards.length > 1 && <button type="button" className={'px btn small ' + (sure ? 'red' : 'plain sq')} aria-label="Remove this board" onClick={dropBoard}><span>{sure ? 'Remove?' : <Icon name="trash" />}</span></button>}
+              {quiz.boards.length > 1 && <button type="button" className={'px btn small ' + (sure ? 'red' : 'plain sq')} aria-label={tr('Remove this board')} onClick={dropBoard}><span>{sure ? tr('Remove?') : <Icon name="trash" />}</span></button>}
             </div>
           </div>
-          {!teams && infoOf(quiz).teamBoards.includes(bi + 1) && <div className="px warn elig" role="status"><span>Board {bi + 1} is not eligible for a solo game, because it has team questions.</span><button type="button" className="px btn small mint" onClick={onTeams}><span>Play in teams</span></button></div>}
+          {!teams && infoOf(quiz).teamBoards.includes(bi + 1) && <div className="px warn elig" role="status"><span>{tr('Board {n} is not eligible for a solo game, because it has team questions.', { n: bi + 1 })}</span><button type="button" className="px btn small mint" onClick={onTeams}><span>{tr('Play in teams')}</span></button></div>}
           <div className="gridbox"><div className="qgrid">
             {cats.map((cat, c) => {
               const hasEx = written(cat.ex);
               return (
                 <section className="qcol" key={c}>
-                  <label className="px cat"><span className="sr">Category {c + 1}</span><input type="text" maxLength={LIMITS.catName} placeholder={`Category ${c + 1}`} value={cat.name} onChange={(e) => { const name = e.target.value; editCat(c, (x) => ({ ...x, name })); }} /></label>
-                  <button type="button" className={'px btn small exb ' + (hasEx ? 'sky' : 'plain')} aria-label={`Example question for ${catName(c)}`} onClick={() => setCell({ at: 'example', c })}><span>{hasEx ? <Icon name="check" /> : <Icon name="plus" s={1.5} />}</span><span>{hasEx ? 'Example' : 'Add example'}</span></button>
+                  <label className="px cat"><span className="sr">{tr('Category {n}', { n: c + 1 })}</span><input type="text" maxLength={LIMITS.catName} placeholder={tr('Category {n}', { n: c + 1 })} value={cat.name} onChange={(e) => { const name = e.target.value; editCat(c, (x) => ({ ...x, name })); }} /></label>
+                  <button type="button" className={'px btn small exb ' + (hasEx ? 'sky' : 'plain')} aria-label={tr('Example question for {name}', { name: catName(c) })} onClick={() => setCell({ at: 'example', c })}><span>{hasEx ? <Icon name="check" /> : <Icon name="plus" s={1.5} />}</span><span>{hasEx ? tr('Example') : tr('Add example')}</span></button>
                   <div className="tiles">
                     {cat.cells.slice(0, board.rows).map((t, r) => {
                       const has = written(t), problem = problemOf(t), kind = KIND_TEXT[kindOf(t)]!;
                       return (
-                        <button key={r} type="button" data-drop={`${c}:${r}`} onPointerDown={(e) => grab(e, { c, r })} className={`px tile drag t${c % 6}${has ? '' : ' blank'}`} title={problem || undefined} aria-label={`${catName(c)}, ${t.p} points, ${has ? kind.label.toLowerCase() : 'empty'}`} onClick={() => setCell({ at: 'tile', c, r })}>
-                          <span className="p pf">{t.p}</span><span className="qs">{has ? t.q : 'Empty'}</span>
+                        <button key={r} type="button" data-drop={`${c}:${r}`} onPointerDown={(e) => grab(e, { c, r })} className={`px tile drag t${c % 6}${has ? '' : ' blank'}`} title={problem ? tr(problem) : undefined} aria-label={tr('{name}, {p} points, {kind}', { name: catName(c), p: t.p, kind: has ? (lang() === 'en' ? kind.label.toLowerCase() : tr(kind.label)) : tr('empty') })} onClick={() => setCell({ at: 'tile', c, r })}>
+                          <span className="p pf">{t.p}</span><span className="qs">{has ? t.q : tr('Empty')}</span>
                           {!has && <span className="add"><Icon name="plus" s={1.5} /></span>}
                           <span className="mk">{has && <>{problem && <span className="bad"><Icon name="alert" /></span>}<Icon name={kind.icon} />{hintsOf(t).length > 0 && <Icon name="bulb" />}{(t.m ?? t.am) && <Icon name={MEDIA_ICON[(t.m ?? t.am)!.k]} />}</>}</span>
                         </button>
@@ -112,9 +113,9 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
             })}
           </div></div>
           <div className="mf">
-            <span>{done} of {total} tiles written.{done < total && ' Empty tiles stay out of the game.'} Drag a tile onto another one in its column to swap the questions.</span>
-            <span className="leg">{KINDS.map(([k, label, icon]) => <LegendItem key={k} icon={icon} label={label} />)}<LegendItem icon="bulb" label="Hints" /><LegendItem icon="alert" label="Not finished" /></span>
-            <button type="button" className="px btn" disabled={quizzes.busy} onClick={onUse}><span>{quizzes.busy ? 'One moment...' : 'Use this quiz'}</span></button>
+            <span>{tr('{done} of {total} tiles written.', { done, total })}{done < total && ' ' + tr('Empty tiles stay out of the game.')} {tr('Drag a tile onto another one in its column to swap the questions.')}</span>
+            <span className="leg">{KINDS.map(([k, label, icon]) => <LegendItem key={k} icon={icon} label={tr(label)} />)}<LegendItem icon="bulb" label={tr('Hints')} /><LegendItem icon="alert" label={tr('Not finished')} /></span>
+            <button type="button" className="px btn" disabled={quizzes.busy} onClick={onUse}><span>{quizzes.busy ? tr('One moment...') : tr('Use this quiz')}</span></button>
           </div>
         </section>
       </main>
@@ -122,8 +123,8 @@ export function Maker({ quizzes, quiz, dirty, teams, settings, onTeams, onSettin
       {cell && (
         <TileEditor key={JSON.stringify(cell)} where={cell.at} teams={teams} onClose={() => setCell(null)} onChange={(fn) => editTile(cell, fn)}
           tile={cell.at === 'final' ? quiz.last ?? newFinal() : cell.at === 'example' ? board.cats[cell.c]!.ex ?? newExample() : board.cats[cell.c]!.cells[cell.r]!}
-          title={cell.at === 'final' ? 'Final question' : catName(cell.c)}
-          position={cell.at === 'final' ? 'Comes after the last board' : cell.at === 'example' ? 'Example question, no points' : `Board ${bi + 1}, column ${cell.c + 1}, row ${cell.r + 1}`}
+          title={cell.at === 'final' ? tr('Final question') : catName(cell.c)}
+          position={cell.at === 'final' ? tr('Comes after the last board') : cell.at === 'example' ? tr('Example question, no points') : (tr('Board {n}, column {c}, row {r}', { n: bi + 1, c: cell.c + 1, r: cell.r + 1 }))}
           onNext={cell.at === 'final' ? undefined : () => next(cell)}
           onRemove={cell.at === 'example' && board.cats[cell.c]!.ex ? () => { editCat(cell.c, ({ ex: _, ...x }) => x); setCell(null); } : undefined} />
       )}

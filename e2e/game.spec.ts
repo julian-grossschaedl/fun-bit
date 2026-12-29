@@ -84,7 +84,11 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await expect(mochi.page.getByRole('img', { name: 'Waiting for Pip' })).toBeVisible();
   await expect(pip.page.getByRole('img', { name: 'Bean answered' })).toBeVisible();
   await shot(pip.page, 'everyone-types-player');
+  // Pip still types, so the game asks first.
   await step(mochi.page, /Show answer/);
+  await expect(mochi.page.getByText('1 player is still answering.')).toBeVisible();
+  await shot(mochi.page, 'still-answering');
+  await step(mochi.page, 'Show anyway');
   await button(mochi.page, 'Bean got it right').click();
   await button(mochi.page, 'Zuzu got it wrong').click();
   await expect(bean.page.getByText('BEANSECRET')).toBeVisible();
@@ -100,6 +104,7 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await expect(bean.page.locator('.opt.mine')).toHaveCount(1);
   await expect(mochi.page.locator('.say2')).toContainText('2 of 3 have answered');
   await step(mochi.page, /Show answer/);
+  await step(mochi.page, 'Show anyway');
   await expect(bean.page.locator('.jd', { hasText: 'Bean' })).toContainText('Right, +400');
   await step(mochi.page, 'Back to board');
 
@@ -111,6 +116,7 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await button(bean.page, 'Send my color').click();
   await button(zuzu.page, 'Send my color').click();
   await step(mochi.page, /Show answer/);
+  await step(mochi.page, 'Show anyway');
   await expect(pip.page.getByText('#FFE135')).toBeVisible();
   await expect(pip.page.locator('.jd', { hasText: 'Bean' })).toContainText('Closest, +500');
   await shot(pip.page, 'color-result');
@@ -150,10 +156,11 @@ test('a whole solo game on four devices and a TV', async ({ browser }) => {
   await shot(tv.page, 'tv-bet');
   await step(mochi.page, 'Lock the bets');
   await step(mochi.page, /Show question/);
-  await bean.page.getByLabel('Your answer').fill('Zero');
+  await bean.page.getByLabel('Your answer').fill('Zero, I think'); // not exactly right, so the game host decides
   await button(bean.page, 'Send').click();
   await expect(mochi.page.locator('.jd', { hasText: 'Bean' })).toContainText('Zero');
   await step(mochi.page, /Show answer/);
+  await step(mochi.page, 'Show anyway');
   // No answer counts as wrong by itself.
   for (const name of ['Zuzu', 'Pip']) await expect(button(mochi.page, `${name} got it wrong`)).toHaveAttribute('aria-pressed', 'true');
   await expect(button(mochi.page, 'See final scores')).toBeDisabled();
@@ -239,6 +246,11 @@ test('a team game with a big screen, and what happens when the host disappears',
   await step(mochi.page, /Show answer/);
   await button(mochi.page, 'Pink Pickles got it right').click();
   await expect(score(bean.page, 'Pink Pickles')).toHaveText('100');
+  // The other team is not marked yet, so the way back asks first.
+  await step(mochi.page, 'Back to board');
+  await expect(mochi.page.locator('.sure')).toBeVisible();
+  await button(mochi.page, 'Mint Goblins got it wrong').click();
+  await expect(score(mochi.page, 'Mint Goblins')).toHaveText('−50');
   await step(mochi.page, 'Back to board');
 
   // Word match.
@@ -251,6 +263,7 @@ test('a team game with a big screen, and what happens when the host disappears',
   await button(pip.page, 'Send').click();
   await expect(pip.page.getByText('You both answered! Did you match?')).toBeVisible();
   await step(mochi.page, /Show answer/);
+  await step(mochi.page, 'Show anyway'); // the other team is still writing
   await expect(pip.page.locator('.jd', { hasText: 'Pink Pickles' })).toContainText('Same word, +200');
   await shot(pip.page, 'word-match');
   await step(mochi.page, 'Back to board');

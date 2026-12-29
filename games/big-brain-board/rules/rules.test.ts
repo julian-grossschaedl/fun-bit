@@ -71,26 +71,44 @@ describe('buzzer', () => {
     expect(g.play.q!.shown).toBe(true);
     expect(g.scores).toEqual({ A: 100, B: -50, C: 0 });
   });
-  it('"Everyone types" in teams: every player answers, every mark counts for the team', () => {
-    const g = teams().open(KIND.all).show().answer('A', 'one').answer('C', 'two').answer('B', 'three'); // A and C are team t0
+  it('"Everyone types" in teams: every player answers, but the team is right or wrong once, whatever its size', () => {
+    const g = teams(['A', 'B', 'C', 'D', 'E']).open(KIND.all).show().answer('A', 'one').answer('C', 'two').answer('B', 'three'); // A, C and E are team t0
     expect(() => g.answer('A', 'again')).toThrow('already in');
     expect(g.view('H').q!.answers).toEqual({ A: 'one', C: 'two', B: 'three' });
+    expect(g.view('H').q!.worth).toEqual({ t0: [100, 50], t1: [100, 50] });
     expect(g.view('C').q!.answers).toEqual({ C: 'two' });
     expect(g.view('tv').q!.answers).toEqual({});
-    g.mark('A', 'r').mark('C', 'r').mark('B', 'w');
-    expect(g.scores).toEqual({ t0: 200, t1: -50 });
-    expect(g.ignored('H', { type: 'mark', n: g.n, key: 't0', k: 'r' })).toBe(true);
-    expect(g.ignored('H', { type: 'mark', n: g.n, key: 'D', k: 'r' })).toBe(true); // D has not answered
-    g.mark('C', 'w');
-    expect(g.scores).toEqual({ t0: 50, t1: -50 });
+    g.mark('t0', 'r').mark('t1', 'w');
+    expect(g.scores).toEqual({ t0: 100, t1: -50 });
+    for (const key of ['A', 'C', 'D']) expect(g.ignored('H', { type: 'mark', n: g.n, key, k: 'r' })).toBe(true); // no marks for single players
+    g.answer('E', 'late'); // the rest of the team may still answer, and the points stay the same
+    expect(g.scores).toEqual({ t0: 100, t1: -50 });
+    g.mark('t0', 'w');
+    expect(g.scores).toEqual({ t0: -50, t1: -50 });
     g.reveal().close();
-    expect(g.play.log['0-1-0']).toMatchObject({ t0: { d: 50, r: 1, w: 1 }, t1: { d: -50 } });
+    expect(g.play.log['0-1-0']).toMatchObject({ t0: { d: -50, r: 0, w: 1 }, t1: { d: -50 } });
   });
-  it('the final in teams: everyone types, but one bet means one mark', () => {
+  it('a team without any answer cannot be marked', () => {
+    const g = teams().open(KIND.all).show().answer('A', 'one');
+    expect(g.ignored('H', { type: 'mark', n: g.n, key: 't1', k: 'r' })).toBe(true);
+  });
+  it('marks a typed answer that is the same as the right one, and leaves the others to the host', () => {
+    const g = teams().open(KIND.all).show().answer('A', 'secret100').answer('C', 'nope').answer('B', ' The SECRET100! ');
+    expect(g.play.q!.marks).toEqual({}); // nobody hears about it before the answer is shown
+    g.reveal();
+    expect(Object.keys(g.play.q!.marks)).toEqual(['t1']); // t0 does not agree: the host decides
+    expect(g.scores).toEqual({ t0: 0, t1: 100 });
+    const h = teams().open(KIND.team).show().do('A', { type: 'lock', n: 1, text: 'Secret100' }).do('B', { type: 'lock', n: 1, text: 'no' }).reveal();
+    expect(h.scores).toEqual({ t0: 100, t1: 0 });
+  });
+  it('the final in teams: "Everyone types" becomes one answer per team, because a team has one bet', () => {
     const g = teams();
     g.do('H', { type: 'fix', side: 't0', to: 300, id: '' }).do('H', { type: 'next', board: 0 }).do('H', { type: 'next', board: 1 });
-    g.do('A', { type: 'bet', amount: 300 }).do('H', { type: 'bets' }).show().answer('A', 'one').answer('C', 'two').reveal();
-    expect(g.view('H').q!.answers).toEqual({ A: 'one', C: 'two' });
+    g.do('A', { type: 'bet', amount: 300 }).do('H', { type: 'bets' }).show().do('A', { type: 'share', n: 1, text: 'one' }).do('C', { type: 'lock', n: 1, text: 'one two' });
+    expect(g.view('A').q!.kind).toBe('team');
+    expect(() => g.answer('A', 'mine')).toThrow();
+    g.reveal();
+    expect(g.view('H').q!.answers).toEqual({ t0: 'one two' });
     expect(g.play.q!.marks.t0).toBeUndefined();
     expect(g.play.q!.marks.t1).toMatchObject({ k: 'w' }); // nobody answered
     g.mark('t0', 'r').close();
@@ -277,7 +295,7 @@ describe('team questions', () => {
     expect(g.scores.t0).toBe(-50);
   });
   it('compares words without case, accents and articles', () => {
-    for (const w of ['pizza', ' The Pizza! ', 'PIZZA', 'a pizza']) expect(wordOf(w)).toBe('pizza');
+    for (const w of ['pizza', ' The Pizza! ', 'PIZZA', 'a pizza', 'Die Pizza', 'eine Pizza']) expect(wordOf(w)).toBe('pizza');
     expect(wordOf('Straße')).toBe('strasse');
   });
   it('moving players keeps the points with the team, and never empties a team', () => {

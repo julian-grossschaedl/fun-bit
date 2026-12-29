@@ -1,5 +1,8 @@
 'use client';
 // Decides which screen is open: name -> join or host -> lobby or board maker -> game.
+import { both, t as tr, useLanguage } from '@/core/i18n/lang';
+import { LangSwitch } from '@/core/ui/dialogs';
+import './words';
 import { useButtonSounds, useRoomSounds } from '@/core/ui/room-sounds';
 import { play as playSound } from '@/core/ui/sound';
 import { useEffect, useState } from 'react';
@@ -23,6 +26,8 @@ import { CheatScreen, CheatTv } from '@/games/whos-cheating/components/game';
 import { QuestionsPanel } from '@/games/whos-cheating/components/questions';
 import { useQuestions } from '@/games/whos-cheating/components/use-questions';
 import type { CheatView } from '@/games/whos-cheating/view/view';
+import { WaveScreen, WaveTv } from '@/games/wavelength/components/game';
+import type { WaveView } from '@/games/wavelength/view/view';
 
 const WRONG_CODE = [
   'Nope. That party only exists in your head.',
@@ -83,6 +88,7 @@ export function PartyApp({ code = '' }: { code?: string }) {
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
   useButtonSounds();
+  useLanguage();
   /** The old party was lost while editing, and this is its replacement. */
   const [moved, setMoved] = useState(false);
 
@@ -116,7 +122,7 @@ export function PartyApp({ code = '' }: { code?: string }) {
         return setScreen({ at: 'name' });
       }
       if (res.ok) setInvite({ code, host: res.data.host });
-      else setBadCode({ code: code.slice(0, 5), error: res.missing ? WRONG_CODE[1]! : res.error });
+      else setBadCode({ code: code.slice(0, 5), error: res.missing ? tr(WRONG_CODE[1]!) : tr(res.error) });
       setScreen({ at: 'name' });
     });
     return () => { over = true; };
@@ -141,7 +147,7 @@ export function PartyApp({ code = '' }: { code?: string }) {
   };
   const lost = async (old: string) => {
     const fresh = isEditing(old) ? await newPartyFor({ name, look }) : null;
-    if (!fresh) return exit(GONE.missing);
+    if (!fresh) return exit(tr(GONE.missing));
     enter(fresh);
     setMoved(true);
   };
@@ -150,15 +156,15 @@ export function PartyApp({ code = '' }: { code?: string }) {
     const res = await joinParty(room, { name, look });
     setBusy(false);
     if (res.ok) return enter(res.data.code);
-    if (!res.missing) return res.error;
+    if (!res.missing) return tr(res.error);
     setTries(tries + 1);
-    return WRONG_CODE[tries % WRONG_CODE.length];
+    return tr(WRONG_CODE[tries % WRONG_CODE.length]!);
   };
   const host = async () => {
     setBusy(true);
     const res = await hostParty({ name, look });
     setBusy(false);
-    if (res.ok) enter(res.data.code); else setNotice(res.error);
+    if (res.ok) enter(res.data.code); else setNotice(tr(res.error));
   };
   const go = async () => {
     if (invite) return setError((await knock(invite.code)) || '');
@@ -168,14 +174,15 @@ export function PartyApp({ code = '' }: { code?: string }) {
   return (
     <div className="party">
       <Background />
+      {(screen.at === 'name' || screen.at === 'choose') && <div className="langs"><LangSwitch /></div>}
       {screen.at === 'name' && <NameScreen name={name} look={look} invite={invite} busy={busy} error={error} onName={setName} onLook={setLook} onGo={go} />}
       {screen.at === 'choose' && (
-        <ChooseScreen name={name.trim() || 'you'} look={look} notice={notice} startCode={badCode.code} startError={badCode.error} busy={busy}
+        <ChooseScreen name={name.trim() || tr('you')} look={look} notice={notice} startCode={badCode.code} startError={badCode.error} busy={busy}
           onBack={() => { setNotice(''); setScreen({ at: 'name' }); }} onHost={host} onJoin={knock} />
       )}
       {screen.at === 'lobby' && <Room key={screen.code} code={screen.code} onExit={exit} onLost={() => void lost(screen.code)} />}
       {moved && screen.at === 'lobby' && (
-        <div className="note gone" role="status"><span>The old party ended, so you have a new one: {screen.code}. Your quiz is still here.</span><button type="button" className="px btn small yellow" onClick={() => setMoved(false)}><span>OK</span></button></div>
+        <div className="note gone" role="status"><span>{tr('The old party ended, so you have a new one: {code}. Your quiz is still here.', { code: screen.code })}</span><button type="button" className="px btn small yellow" onClick={() => setMoved(false)}><span>{tr('OK')}</span></button></div>
       )}
     </div>
   );
@@ -199,7 +206,7 @@ const GONE: Record<Gone, string> = {
 
 function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) => void; onLost: () => void }) {
   const [leaving, setLeaving] = useState(false);
-  const { view, online, error, skew, send, react, onReaction, away } = useRoom(code, (why) => { if (why === 'missing' && !leaving) onLost(); else onExit(leaving ? '' : GONE[why]); });
+  const { view, online, error, skew, send, react, onReaction, away } = useRoom(code, (why) => { if (why === 'missing' && !leaving) onLost(); else onExit(leaving ? '' : tr(GONE[why])); });
   const playing = useStarted(view, skew);
   useRoomSounds(view, skew);
   const leave = async () => {
@@ -208,19 +215,19 @@ function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) =>
   };
   return (
     <>
-      {view && (playing ? view.game === 'cheat' ? <CheatScreen view={view} play={view.play as CheatView} skew={skew} send={send} onLeave={leave} /> : <GameScreen view={view} play={view.play as PlayView} skew={skew} send={send} react={react} onLeave={leave} /> : <InRoom view={view} skew={skew} send={send} onLeave={leave} />)}
+      {view && (playing ? view.game === 'cheat' ? <CheatScreen view={view} play={view.play as CheatView} skew={skew} send={send} onLeave={leave} /> : view.game === 'wave' ? <WaveScreen view={view} play={view.play as WaveView} skew={skew} send={send} onLeave={leave} /> : <GameScreen view={view} play={view.play as PlayView} skew={skew} send={send} react={react} onLeave={leave} /> : <InRoom view={view} skew={skew} send={send} onLeave={leave} />)}
       <ReactionLayer onReaction={onReaction} />
       {view && online && !error && away.length > 0 && (
-        <div className="note gone" role="status"><span>{away.join(' and ')} lost the connection.</span><button type="button" className="px btn small yellow" onClick={() => void send({ type: 'claim' })}><span>Take over as host</span></button></div>
+        <div className="note gone" role="status"><span>{away.length > 1 ? tr('{names} have lost the connection.', { names: both(away) }) : tr('{name} lost the connection.', { name: away[0] })}</span><button type="button" className="px btn small yellow" onClick={() => void send({ type: 'claim' })}><span>{tr('Take over as host')}</span></button></div>
       )}
-      {(error || !online) && <p className="note" role="status">{error || 'Connection lost. Trying again...'}</p>}
+      {(error || !online) && <p className="note" role="status">{error ? tr(error) : tr('Connection lost. Trying again...')}</p>}
     </>
   );
 }
 
 /** Lobby or board maker. */
 function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; send: (a: RoomAction) => Promise<boolean>; onLeave: () => void }) {
-  const cheat = view.game === 'cheat', quizzes = useQuizzes(view.code, view, !cheat), { work } = quizzes, questions = useQuestions(view.code, view, cheat);
+  const cheat = view.game === 'cheat', quizzes = useQuizzes(view.code, view, view.game === 'quiz'), { work } = quizzes, questions = useQuestions(view.code, view, cheat);
   const isHost = view.me === view.hostId;
   const [making, showMaker] = useState(() => isHost && isEditing(view.code));
   const setMaking = (on: boolean) => { keepEditing(on ? view.code : ''); showMaker(on); };
@@ -232,7 +239,7 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
   const finish = async (toSettings: boolean) => {
     if (!isHost) {
       // Someone took over while the quiz was being written. It stays on this device.
-      quizzes.say(`${view.players.find((p) => p.id === view.hostId)?.name} is the host now. Your quiz is kept on this device.`);
+      quizzes.say(tr('{name} is the host now. Your quiz is kept on this device.', { name: view.players.find((p) => p.id === view.hostId)?.name }));
       return setMaking(false);
     }
     if (!work || !(await quizzes.publish(work.quiz))) return;
@@ -251,7 +258,7 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
       {making && work
         ? <Maker quizzes={quizzes} quiz={work.quiz} dirty={work.dirty} teams={settingValue(game, view.settings, 'mode') === 'teams'} settings={view.settings}
             onTeams={() => void send({ type: 'set', key: 'mode', value: 'teams' })} onSettings={applySettings} onLobby={() => finish(false)} onUse={() => finish(true)} />
-        : <Lobby view={view} games={GAMES} skew={skew} send={send} quiz={tools} startInSettings={settingsOpen} onLeave={onLeave} />}
+        : <Lobby view={view} games={GAMES} skew={skew} send={send} quiz={view.game === 'wave' ? null : tools} startInSettings={settingsOpen} onLeave={onLeave} />}
       {(quizzes.error || questions.error) && <p className="note" role="alert">{quizzes.error || questions.error}</p>}
     </>
   );
@@ -259,15 +266,16 @@ function InRoom({ view, skew, send, onLeave }: { view: RoomView; skew: number; s
 
 export function TvApp({ code }: { code: string }) {
   const [gone, setGone] = useState(false);
+  useLanguage();
   const { view, online, skew, send, react, onReaction } = useRoom(code, () => setGone(true), true);
   const playing = useStarted(view, skew);
   useRoomSounds(view, skew);
   return (
     <div className="party">
       <Background />
-      {view && !gone && (playing ? view.game === 'cheat' ? <CheatTv view={view} play={view.play as CheatView} skew={skew} send={send} /> : <TvGame view={view} play={view.play as PlayView} skew={skew} send={send} react={react} /> : <TvLobby view={view} game={findGame(view.game) ?? GAMES[0]} />)}
+      {view && !gone && (playing ? view.game === 'cheat' ? <CheatTv view={view} play={view.play as CheatView} skew={skew} send={send} /> : view.game === 'wave' ? <WaveTv view={view} play={view.play as WaveView} skew={skew} send={send} /> : <TvGame view={view} play={view.play as PlayView} skew={skew} send={send} react={react} /> : <TvLobby view={view} game={findGame(view.game) ?? GAMES[0]} />)}
       <ReactionLayer onReaction={onReaction} />
-      {(gone || !online) && <p className="note" role="status">{gone ? 'There is no party with this code.' : 'Connection lost. Trying again...'}</p>}
+      {(gone || !online) && <p className="note" role="status">{gone ? tr('There is no party with this code.') : tr('Connection lost. Trying again...')}</p>}
     </div>
   );
 }

@@ -6,8 +6,8 @@ export const PHONE = { width: 390, height: 844 }, DESKTOP = { width: 1440, heigh
 export type Person = { page: Page; errors: string[]; /** Every live message this device received, as text. */ got: () => Promise<string[]> };
 
 /** Own cookies, own storage. Records everything the server sends, to check for secrets. */
-export async function person(browser: Browser, viewport = DESKTOP): Promise<Person> {
-  const context = await browser.newContext({ viewport });
+export async function person(browser: Browser, viewport = DESKTOP, locale = 'en-US'): Promise<Person> {
+  const context = await browser.newContext({ viewport, locale });
   await context.addInitScript(() => {
     const w = window as unknown as { got: string[] }, Real = window.EventSource;
     w.got = [];
