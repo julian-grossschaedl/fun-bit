@@ -42,6 +42,7 @@ const SOUND_ROWS: [SoundKind, string, string][] = [
   ['buzz', 'Buzzers', 'When someone buzzes.'],
   ['game', 'Game sounds', 'Right, wrong, the clock and the winner.'],
   ['react', 'Reactions', 'Hearts, laughs and boos.'],
+  ['ui', 'Buttons and lobby', 'Taps, and people coming and going.'],
 ];
 
 export function SoundDialog({ onClose }: { onClose: () => void }) {

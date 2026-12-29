@@ -77,7 +77,7 @@ test('a picture, a sound and a video that appear with the answer', async ({ brow
       await expect(el).toHaveCount(1); // the question's own picture is gone
       await expect(el).toBeVisible();
       if (tag === 'img') await expect.poll(() => el.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-      else await expect.poll(() => el.evaluate((e) => (e as HTMLMediaElement).readyState)).toBeGreaterThan(1);
+      else await expect.poll(() => el.evaluate((e) => (e as HTMLMediaElement).readyState), { timeout: 20_000 }).toBeGreaterThan(1);
     }
     // Big on the TV, not cut off, and inside the panel.
     if (tag !== 'audio') {

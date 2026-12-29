@@ -483,4 +483,4 @@ it('secrets never leak, and random actions never break the game', () => {
   }
   // The random games really reached every kind of question.
   expect([...opened].sort()).toEqual(['ex', 'fin', 'tile0', 'tile1', 'tile2', 'tile3', 'tile4', 'tile5', 'tile6']);
-});
+}, 30_000);

@@ -1,13 +1,13 @@
 'use client';
 // Web Audio sounds, no files. Settings are saved on this device only.
 import { useSyncExternalStore } from 'react';
-import { SOUNDS } from './sound-data';
+import { SOUNDS, type SoundDef } from './sound-data';
 
-export type SoundKind = 'buzz' | 'game' | 'react';
+export type SoundKind = 'buzz' | 'game' | 'react' | 'ui';
 export type SoundSettings = { mute: boolean; vol: number; snd: Record<SoundKind, boolean> };
 
 const KEY = 'funbit-sound';
-const DEFAULTS: SoundSettings = { mute: false, vol: 50, snd: { buzz: true, game: true, react: true } };
+const DEFAULTS: SoundSettings = { mute: false, vol: 50, snd: { buzz: true, game: true, react: true, ui: true } };
 let current: SoundSettings | null = null;
 const listeners = new Set<() => void>();
 
@@ -31,6 +31,26 @@ export function setSound(change: Partial<SoundSettings>) {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useSound = () => useSyncExternalStore(subscribe, load, () => DEFAULTS);
 
+/** Quiet sounds that the prototype did not have (decision 39). Much softer than the game sounds, because they come often. */
+const SOFT: Record<string, [kind: SoundKind, ...SoundDef]> = {
+  // Buttons
+  tap: ['ui', [[520, 0, 0.03]], 'triangle', 0.035],
+  select: ['ui', [[620, 0, 0.03], [830, 0.035, 0.04]], 'triangle', 0.035],
+  close: ['ui', [[520, 0, 0.03], [390, 0.035, 0.04]], 'triangle', 0.035],
+  // People
+  join: ['ui', [[523, 0, 0.07], [659, 0.07, 0.07], [784, 0.14, 0.12]], 'triangle', 0.06],
+  leave: ['ui', [[587, 0, 0.08], [440, 0.08, 0.08], [349, 0.16, 0.14]], 'triangle', 0.055],
+  ready: ['ui', [[784, 0, 0.05], [1047, 0.06, 0.09]], 'triangle', 0.05],
+  unready: ['ui', [[659, 0, 0.05], [494, 0.06, 0.08]], 'triangle', 0.045],
+  crown: ['ui', [[659, 0, 0.06], [784, 0.06, 0.06], [1047, 0.12, 0.06], [1319, 0.18, 0.14]], 'triangle', 0.06],
+  // The game
+  count: ['game', [[440, 0, 0.09]], 'triangle', 0.08],
+  go: ['game', [[880, 0, 0.09], [1175, 0.09, 0.18]], 'triangle', 0.08],
+  hint: ['game', [[988, 0, 0.05], [1319, 0.06, 0.05], [1568, 0.12, 0.1]], 'sine', 0.07],
+  timeup: ['game', [[494, 0, 0.12], [392, 0.14, 0.12], [294, 0.28, 0.22]], 'triangle', 0.09],
+  turn: ['game', [[659, 0, 0.07], [988, 0.09, 0.14]], 'triangle', 0.08],
+};
+
 let audio: AudioContext | null = null;
 function context(): AudioContext {
   audio ??= new AudioContext();
@@ -38,10 +58,13 @@ function context(): AudioContext {
   return audio;
 }
 
+/** Before the first tap the browser keeps quiet, and would play everything at once afterwards. */
+const awake = () => navigator.userActivation?.hasBeenActive ?? true;
+
 /** Plays notes made on the spot, 8-bit style. */
 export function tone(notes: [freq: number, at: number, len: number][], type: OscillatorType = 'square', loud = 0.06, kind: SoundKind = 'game') {
   const s = load();
-  if (s.mute || !s.vol || !s.snd[kind]) return;
+  if (s.mute || !s.vol || !s.snd[kind] || !awake()) return;
   try {
     const A = context(), vol = (loud * s.vol) / 50;
     for (const [freq, at, len] of notes) {
@@ -59,11 +82,13 @@ export function tone(notes: [freq: number, at: number, len: number][], type: Osc
   } catch { /* no audio on this device */ }
 }
 
-/** Plays a game sound from the prototype's list. "right" is the run of little bells. */
+/** Plays a sound by name. "right" is the run of little bells. */
 export function play(name: string) {
   const s = load(), def = SOUNDS[name];
+  const soft = SOFT[name];
+  if (soft) return tone(soft[1], soft[2], soft[3], soft[0]);
   if (name !== 'right') return def && tone(...def);
-  if (s.mute || !s.vol || !s.snd.game) return;
+  if (s.mute || !s.vol || !s.snd.game || !awake()) return;
   try { bells(context(), (0.16 * s.vol) / 50); } catch { /* no audio on this device */ }
 }
 

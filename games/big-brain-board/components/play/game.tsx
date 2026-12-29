@@ -48,12 +48,20 @@ function useCues(view: RoomView, play: PlayView, now: number) {
       const fresh = Object.entries(q.marks).filter(([k, m]) => p.marks[k]?.k !== m.k);
       if (fresh.length) return playSound(fresh.some(([, m]) => m.k === 'r') ? 'right' : 'wrong');
       if ((q.shown && !p.shown) || (q.asked && !p.asked) || q.given.length > p.given.length) return playSound('show');
+      if (q.over && !p.over) return playSound('timeup');
+      if (q.tips > p.tips) return playSound('hint');
+      // Buzzers open again, or more time.
+      if (q.buzz.length < p.buzz.length || q.from !== p.from || (p.over && !q.over)) return playSound('show');
       if (q.has.length > p.has.length || q.hasWord.length > p.hasWord.length || q.hasClue.length > p.hasClue.length || size(q.bets) > size(p.bets)) return playSound('pick');
       return;
     }
     if (b.phase === 'done' && a.phase !== 'done') return playSound('win');
     if (q) return playSound(q.bonus ? 'bonus' : 'open');
     if (b.phase === 'bet' && a.phase !== 'bet') return playSound('show');
+    if (b.board !== a.board) return playSound('show');
+    const mine = (x: PlayView) => !!x.my && x.turn === x.my && !x.q && x.phase === 'board';
+    if ((b.spins === a.spins || !b.spinUntil) && mine(b) && !mine(a)) return playSound('turn');
+    if (a.q || Object.keys(b.used ?? {}).length < Object.keys(a.used ?? {}).length) return playSound('close');
     if ((b.want && !a.want) || (b.bet?.has.length ?? 0) > (a.bet?.has.length ?? 0)) return playSound('pick');
   }, [play, view.players]);
 
@@ -61,7 +69,13 @@ function useCues(view: RoomView, play: PlayView, now: number) {
   const left = play.q?.until ? Math.ceil((play.q.until - now) / 1000) : 0;
   const hop = now < play.spinUntil ? litSide({ play, now } as G) : '';
   const key = hop ? 'h' + hop : left > 0 && left <= 5 ? `t${play.q!.n}-${left}` : '';
-  useEffect(() => { if (key && key !== beat.current) playSound('tick'); beat.current = key; }, [key]);
+  const mine = !!play.my && play.turn === play.my;
+  useEffect(() => {
+    if (key && key !== beat.current) playSound('tick');
+    // The highlight stopped on me.
+    if (!key && beat.current.startsWith('h') && mine) playSound('turn');
+    beat.current = key;
+  }, [key, mine]);
 }
 
 type Flying = Reaction & { id: number; x: number; sway: number; spin: number };

@@ -1,5 +1,7 @@
 'use client';
 // Decides which screen is open: name -> join or host -> lobby or board maker -> game.
+import { useButtonSounds, useRoomSounds } from '@/core/ui/room-sounds';
+import { play as playSound } from '@/core/ui/sound';
 import { useEffect, useState } from 'react';
 import { hostParty, joinParty, lookUp, useRoom, type Gone } from '@/core/realtime/client';
 import { NAME_MAX, type Look } from '@/core/room/types';
@@ -76,6 +78,7 @@ export function PartyApp({ code = '' }: { code?: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
+  useButtonSounds();
   /** The old party was lost while editing, and this is its replacement. */
   const [moved, setMoved] = useState(false);
 
@@ -116,6 +119,7 @@ export function PartyApp({ code = '' }: { code?: string }) {
   }, [code]);
 
   const enter = (room: string) => {
+    playSound('join');
     try { localStorage.setItem(PROFILE, JSON.stringify({ name: name.trim(), look })); } catch { /* private mode */ }
     // With the code in the address, reloading brings you back into the room.
     window.history.replaceState(null, '', `/join/${room}`);
@@ -124,6 +128,7 @@ export function PartyApp({ code = '' }: { code?: string }) {
     setScreen({ at: 'lobby', code: room });
   };
   const exit = (why: string) => {
+    playSound('leave');
     keepRoom('');
     keepEditing('');
     window.history.replaceState(null, '', '/');
@@ -192,6 +197,7 @@ function Room({ code, onExit, onLost }: { code: string; onExit: (why: string) =>
   const [leaving, setLeaving] = useState(false);
   const { view, online, error, skew, send, react, onReaction, away } = useRoom(code, (why) => { if (why === 'missing' && !leaving) onLost(); else onExit(leaving ? '' : GONE[why]); });
   const playing = useStarted(view, skew);
+  useRoomSounds(view, skew);
   const leave = async () => {
     setLeaving(true);
     if (await send({ type: 'leave' })) onExit(''); else setLeaving(false);
@@ -250,6 +256,7 @@ export function TvApp({ code }: { code: string }) {
   const [gone, setGone] = useState(false);
   const { view, online, skew, send, react, onReaction } = useRoom(code, () => setGone(true), true);
   const playing = useStarted(view, skew);
+  useRoomSounds(view, skew);
   return (
     <div className="party">
       <Background />
